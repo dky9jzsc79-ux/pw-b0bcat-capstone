@@ -1,0 +1,14 @@
+# git ignore holds temporary or  environment-specific files from repo
+# Python compiled/artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environment
+venv/
+
+# Local logs
+*.log
+
+# Reads in Defaults, stores status of interface after runtime
+params.json
