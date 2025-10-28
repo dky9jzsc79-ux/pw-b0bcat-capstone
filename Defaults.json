@@ -1,0 +1,18 @@
+{
+    "ransac": {
+        "distance_threshold": 0.01,
+        "ransac_n": 3,
+        "num_iterations": 1000
+    },
+    "dbscan": {
+        "eps": 0.05,
+        "min_points": 10
+    },
+    "thresholds": {
+        "inlier_ratio": 0.75,
+        "voxel_size": 0.04,
+        "depth_window": 1.0,
+        "hazard_width": 0.20,
+        "slope_degrees": 35
+    }
+}
