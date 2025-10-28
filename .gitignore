@@ -12,3 +12,9 @@ venv/
 
 # Reads in Defaults, stores status of interface after runtime
 params.json
+
+# Ignore all Jupyter Notebook files
+*.ipynb
+
+# Ignore the notebook checkpoints folder
+.ipynb_checkpoints/
