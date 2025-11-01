@@ -20,3 +20,4 @@ params.json
 
 # Ignore the notebook checkpoints folder
 .ipynb_checkpoints/
+GEMINI.md
