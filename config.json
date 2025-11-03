@@ -1,0 +1,10 @@
+{
+  "interface": {
+    "ransac_distance_threshold_cm": 58.099585062240656,
+    "dbscan": {
+      "epsilon_m": 0.604253112033195,
+      "min_points": 9
+    },
+    "updated_unix_s": 1762190636.9780886
+  }
+}

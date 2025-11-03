@@ -60,11 +60,23 @@ def write_config_debounced(root: tk.Tk):
     """
     Debounced writer: schedules a JSON write slightly in the future so rapid slider drags
     don't pound the disk. If another change happens before the timer, we reschedule.
+    Safely cancels previous timer and clears the stored id when it fires.
     """
     global _pending_write_after_id
     if _pending_write_after_id is not None:
-        root.after_cancel(_pending_write_after_id)
-    _pending_write_after_id = root.after(_debounce_ms, flush_config_to_disk)
+        try:
+            root.after_cancel(_pending_write_after_id)
+        except Exception:
+            # If the callback already fired, ignore cancellation errors
+            pass
+        _pending_write_after_id = None
+
+    def _do_flush():
+        global _pending_write_after_id
+        _pending_write_after_id = None
+        flush_config_to_disk()
+
+    _pending_write_after_id = root.after(_debounce_ms, _do_flush)
 
 
 def flush_config_to_disk():
