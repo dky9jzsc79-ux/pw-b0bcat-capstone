@@ -55,7 +55,7 @@ The pipeline is designed for parallel execution on multi-core processors, such a
 
 ## **Stage 2: Pre-cluster Filtering**
 
-**Goal:** Isolate potential positive hazards from the non-ground PointCloud.
+**Goal:** Isolate potential positive and negative hazards from the non-ground PointCloud.
 
 * **Input:**  
   * non-ground PointCloud (from Stage 1)
@@ -64,9 +64,10 @@ The pipeline is designed for parallel execution on multi-core processors, such a
   1. Ensure the normal vector of the `plane_equation` is pointing "up" (e.g., has a positive Z component). If not, invert the plane equation.
   2. For each point in the `non-ground PointCloud`, calculate its signed distance from the plane.
   3. Points with a positive distance are added to a new `positive_points_PC`.
-  4. Points with a negative or zero distance are discarded (as they are likely noise or unreliable crater points).
+  4. Points with a negative distance are added to a new `negative_points_PC`.
 * **Outputs:**  
   * `positive_points_PC` \-> (to Stage 3: Positive Hazard Detection)
+  * `negative_points_PC` \-> (to Stage 4: Negative Hazard Detection)
 
 ## **Stage 3: Positive Hazard Detection**
 
@@ -92,27 +93,19 @@ The pipeline is designed for parallel execution on multi-core processors, such a
 
 ## **Stage 4: Negative Hazard Detection**
 
-**Goal:** Create a 1D depth\_map from the ground to find craters and drop-offs. This stage will implement two variations for robustness testing.
+**Goal:** Create a 1D depth\_map to find craters and drop-offs using a hybrid approach that combines direct measurements with inferred depth for unseen areas.
 
 * **Input:**  
-  * ground PointCloud (from Stage 1)  
-  * (For Variation 1 only: negative\_points\_PC from Stage 2)
-* **Process (Common Steps for both Variations):**  
-  1. Use Open3D's voxel\_down\_sample to downsample the ground PointCloud into 4cm voxels.  
-  2. For each voxel, quantize the (x, y) coordinates and average the z-values to get a single z\_avg (cell height).  
-  3. Store these z\_avg values in a 1D NumPy array called height\_map\_array.  
-  4. Pad the height\_map\_array to extend its edges (for windowing).  
-  5. Call the SciPy greyscale\_dilation function on the padded height\_map\_array, using a 1m window size.  
-  6. Store the result as baseline\_map\_array. This array now represents the highest point in each voxel's local neighborhood.  
+  * `ground PointCloud` (from Stage 1)  
+  * `negative_points_PC` (from Stage 2)
+  * `depth_threshold` (from params.json)
 
-* **Process (Variation 1: Including Below-Ground Points - for Test Data):**  
-  1. Reconstruct the ground surface by combining the `ground PointCloud` (from Stage 1) with the `negative_points_PC` (from Stage 2).  
-  2. Generate `height_map_array` and `baseline_map_array` from this reconstructed PointCloud.  
-  3. Calculate `depth_map_array = baseline_map_array - height_map_array`. This will show the "true" depth of the crater from the test data.  
-
-* **Process (Variation 2: Inferring Depth from Holes - More Robust):**  
-  1. Generate `height_map_array` and `baseline_map_array` using only the `ground PointCloud` (from Stage 1), which will have `NaN` values for empty voxels (holes).  
-  2. When calculating the `depth_map_array = baseline_map_array - height_map_array`, fill the `NaN` values in `height_map_array` with a value that ensures the resulting depth for the hole is just above the detection threshold (e.g., `baseline_map_array - (depth_threshold + epsilon)`). This infers a depth for the hole.  
+* **Process (Hybrid Approach: Inferred Depth with Partial Measurement):**  
+  1. **Generate Height Map from Ground:** Create a `height_map_array` using only the `ground PointCloud`. This creates a map of the safe ground surface, which will contain `NaN` values (holes) where craters or drop-offs exist.
+  2. **Project Partial Measurements:** Project the `negative_points_PC` (representing real measurements from a crater's back wall, for example) onto the `height_map_array`. This overwrites the `NaN` values in those specific cells with real, measured height data, providing a partial, high-confidence view of the hazard.
+  3. **Generate Baseline Map:** Call the SciPy `greyscale_dilation` function on the updated `height_map_array` using a 1m window. This produces a `baseline_map_array` representing the estimated "safe" ground level, with all holes (both measured and unmeasured) filled in.
+  4. **Calculate Initial Depth Map:** Calculate an initial `depth_map_array = baseline_map_array - height_map_array`. This will yield correct depths for the partially measured areas but will still have `NaN` values for the unseen parts of the hole (e.g., the radar shadow).
+  5. **Infer Depth for Unseen Areas:** For any remaining `NaN` values in the `depth_map_array`, infer a depth. This is done by calculating the height that would be just above the hazard threshold (e.g., `inferred_height = baseline_map_array - (depth_threshold + epsilon)`) and using that to fill the `NaN`s in the final depth map. This ensures that the entire unseen area is flagged as a potential hazard.
 
 * **Output:**  
   * `depth_map_array` \-> (to Stage 5: Hazard Classification)
