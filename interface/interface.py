@@ -4,6 +4,7 @@ import tempfile
 import time
 import tkinter as tk
 from tkinter import ttk
+import tkinter.font as tkfont
 
 # ----------------------------
 # Config / JSON output location
@@ -160,6 +161,13 @@ class SliderUI:
 
 def main():
     root = tk.Tk()
+    
+    # Bump Tk default fonts used by ttk (Option #1)
+    default_font = tkfont.nametofont("TkDefaultFont")
+    text_font = tkfont.nametofont("TkTextFont")
+    heading_font = tkfont.nametofont("TkHeadingFont")
+    for f in (default_font, text_font, heading_font):
+        f.configure(size=20)  # Adjust size to preference
     # Optional: minimum size so it looks decent on laptops
     root.minsize(520, 300)
     SliderUI(root)
