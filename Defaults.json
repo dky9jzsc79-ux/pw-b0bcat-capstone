@@ -15,5 +15,6 @@
       "hazard_width": 0.2,
       "slope_degrees": 35,
       "depth_threshold": 0.04
-    }
+    },
+    "updated_unix_s": 0
 }

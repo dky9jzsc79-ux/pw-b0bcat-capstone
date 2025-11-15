@@ -9,7 +9,7 @@ import tkinter.font as tkfont
 # ----------------------------
 # Config / JSON output location
 # ----------------------------
-CONFIG_PATH = "config.json"
+CONFIG_PATH = "Parameters.json"
 
 # -------------
 # Debounce state
