@@ -18,8 +18,8 @@ The system is a multi-stage pipeline that consumes PointCloud frames and produce
         *   **Stage 4: Negative Hazard Detection:** Uses the `ground` points to create a depth map and identify crater-like depressions.
 
 5. **Stage 5: Hazard Classification:** Once both parallel paths are complete, this stage collects their outputs and classifies the found hazards.
-6. **Stage 6: Rendering:** The final stage visualizes the results.
-7. **Output:** A Graphic Display is generated.
+6. **Stage 6: Output Generation:** The final stage packages the results into a structured dictionary for visualization.
+7. **Output:** A render dictionary is pushed to an output queue for consumption by an external interface subsystem.
 
 All stages also read from a params.json file, which is initialized from Defaults.json and Interface inputs.
 
@@ -49,7 +49,7 @@ The pipeline is designed for parallel execution on multi-core processors, such a
      * Points *in* the mask become the ground PointCloud.  
      * Points *not in* the mask (outliers) become the non-ground PointCloud.  
 * **Outputs:**  
-  * ground PointCloud \-> (to Stage 4: Negative Hazard Detection and Stage 6: Rendering)
+* ground PointCloud -> (to Stage 4: Negative Hazard Detection and Stage 6: Output Generation)
   * non-ground PointCloud \-> (to Stage 2: Pre-cluster Filtering)  
   * plane\_equation \-> (to Stage 2: Pre-cluster Filtering and Stage 5: Hazard Classification)
 
@@ -89,7 +89,7 @@ The pipeline is designed for parallel execution on multi-core processors, such a
   5. For all other labels, group points by their label ID into new PointCloud objects and add them to the `positive_cluster_list`.
 * **Outputs:**  
   * `positive_cluster_list` \-> (to Stage 5: Hazard Classification)  
-  * `noise_PC` \-> (to Stage 6: Rendering)
+  * `noise_PC` \-> (to Stage 6: Output Generation)
 
 ## **Stage 4: Negative Hazard Detection**
 
@@ -127,26 +127,20 @@ The pipeline is designed for parallel execution on multi-core processors, such a
   4. **Analyze Craters (Negative Hazards):** Use the `depth_map_array` to find areas that dip below a threshold (e.g., 4cm) and are wide enough (e.g., 1m). Create bounding boxes for these and add them to the `bounding_box_list`.
   5. (Phase 2 will replace this logic with a formal decision tree).  
 * **Outputs:**  
-  * `bounding_box_list` \-> (to Stage 6: Rendering)  
-  * (Ground slope classification) \-> (to Stage 6: Rendering, implicitly)
+  * `bounding_box_list` \-> (to Stage 6: Output Generation)  
+  * (Ground slope classification) \-> (to Stage 6: Output Generation, implicitly)
 
-## **Stage 6: Rendering**
+## **Stage 6: Output Generation**
 
-**Goal:** Display the processed data to the operator.
+**Goal:** Package the processed data into a structured format for an external visualization subsystem.
 
-* **Input (from other stages, as a Python dictionary):**  
+* **Input:**  
   * `ground PointCloud` (from Stage 1)  
   * `noise_PC` (from Stage 3)  
   * `bounding_box_list` (from Stage 5)  
-* **Process (Threaded):**  
-  1. The main pipeline (producer) pushes the RENDER\_DICTIONARY into a Render\_queue.  
-  2. The rendering thread (consumer) checks if the Render\_queue is empty.  
-  3. **IF** queue empty == True: Re-render the previous frame (to maintain display rate).  
-  4. **IF** queue empty == False:  
-     * Pop the newest Dict. from the queue.  
-     * UPDATE Ground Points in the Open3D visualizer.  
-     * UPDATE Non-ground Points (color-coded as noise).  
-     * UPDATE Bounding Boxes (color-coded by hazard type).  
-  5. The GPU renders the updated scene to the 2D display.  
+* **Process:**  
+  1. Collect the final data artifacts (`ground PointCloud`, `noise_PC`, `bounding_box_list`).  
+  2. Assemble them into a single Python dictionary (the `RENDER_DICTIONARY`).  
+  3. Push the `RENDER_DICTIONARY` into the `Render_queue`.
 * **Output:**  
-  * Graphic Display (color-coded 3D rendering for the operator).
+  * `RENDER_DICTIONARY` on the `Render_queue`. This dictionary serves as the formal interface to any external rendering client.
