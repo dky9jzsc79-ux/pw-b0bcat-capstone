@@ -295,7 +295,7 @@ Defaults.json (git tracked)  →  Parameters.json (git ignored)  →  Pipeline S
      ↑                                   ↕
      |                            Interface (Tkinter GUI)
      |                            ↓
-     └────────────────── Initial copy if missing
+     └────────────────── Initial copy on first run only
 ```
 
 **Files**:
@@ -304,24 +304,56 @@ Defaults.json (git tracked)  →  Parameters.json (git ignored)  →  Pipeline S
    - Never modified at runtime
    
 2. **`Parameters.json`**: Runtime configuration (git-ignored)
-   - Initialized from `Defaults.json` on first run (see notebook Cell 4)
+   - **First run**: Initialized from `Defaults.json` 
+   - **Subsequent runs**: Loaded as-is (preserves interface changes)
    - Updated by `interface.py` with atomic writes + debouncing (150ms)
-   - Read by `main.py` at start of each frame processing cycle
+   - Read by `main.py` at startup
    - Structure: Same as Defaults.json + additional `interface` section
 
-**Interface Integration**:
-- **`interface/interface.py`** (Tkinter GUI):
-  - Reads `Parameters.json` on startup
-  - Writes slider changes to both `config['interface']` and root-level `config['ransac']`, `config['dbscan']`
-  - Uses atomic write pattern: `tempfile` → `fsync` → `os.replace()`
-  - Updates `updated_unix_s` timestamp on every write
-  
-- **Pipeline** (`main.py`):
-  - Loads config at startup: `load_config()` initializes Parameters.json if missing
-  - Passes `config` dict to all stage functions
-  - (Phase 2): Reload config each frame to pick up interface changes
+### Initialization Behavior
 
-**Function Signature Convention**:
+**Notebook Mode** (testing/development):
+- Cell 4 **always resets** `Parameters.json` from `Defaults.json` on every kernel restart
+- Ensures clean, predictable starting state for testing
+- Interface changes only persist during single notebook session
+
+**Production Mode** (`main.py`):
+- **First run**: `load_config()` creates `Parameters.json` from `Defaults.json`
+- **Subsequent runs**: `load_config()` loads existing `Parameters.json`
+- Interface changes **persist across pipeline restarts**
+- Use `load_config(force_reset=True)` to manually reset to defaults
+
+### Interface Integration
+
+**`interface/interface.py`** (Tkinter GUI):
+- On startup:
+  - Checks if `Parameters.json` exists
+  - If missing → copies from `Defaults.json`
+  - If exists → loads current values and initializes sliders
+- On slider change:
+  - Updates both `config['interface']` (UI values) and `config['ransac']`/`config['dbscan']` (pipeline values)
+  - Writes atomically: `tempfile` → `fsync` → `os.replace()`
+  - Updates `updated_unix_s` timestamp
+  - Unit conversion: RANSAC slider (cm) → pipeline (meters)
+
+**`pipeline/config_loader.py`** (new module):
+```python
+from pipeline.config_loader import load_config, reload_config
+
+# At pipeline startup
+config = load_config()  # Initialize if missing, else load existing
+
+# During execution (Phase 2)
+config = reload_config()  # Reload to pick up interface changes
+```
+
+**`pipeline/main.py`**:
+- Calls `load_config()` once at startup
+- Passes `config` dict to all stage functions
+- (Phase 2): Call `reload_config()` each frame for live parameter updates
+
+### Function Signature Convention
+
 All pipeline functions accept `config` as parameter:
 ```python
 def segment_and_filter(pcd_frame, config: dict) -> tuple:

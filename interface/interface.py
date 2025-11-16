@@ -19,18 +19,34 @@ _debounce_ms = 150  # delay writes so we don't spam the disk
 _pending_write_after_id = None
 
 # ----------------------
+# Configuration paths
+# ----------------------
+DEFAULTS_PATH = "Defaults.json"
+
+# ----------------------
 # Shared in-memory model
 # ----------------------
-model = {
-    "interface": {
-        "ransac_distance_threshold_cm": 20.0,  # float, centimeters
-        "dbscan": {
-            "epsilon_m": 0.6,                  # float, meters
-            "min_points": 5                    # int
-        },
-        "updated_unix_s": time.time()
-    }
-}
+def load_initial_config():
+    """
+    Load configuration from Parameters.json.
+    If Parameters.json doesn't exist, initialize it from Defaults.json.
+    """
+    if not os.path.exists(CONFIG_PATH):
+        print(f"Parameters.json not found. Initializing from {DEFAULTS_PATH}...")
+        if not os.path.exists(DEFAULTS_PATH):
+            raise FileNotFoundError(f"{DEFAULTS_PATH} not found. Cannot initialize configuration.")
+        
+        # Copy defaults to parameters
+        import shutil
+        shutil.copy(DEFAULTS_PATH, CONFIG_PATH)
+        print(f"✓ Parameters.json initialized from {DEFAULTS_PATH}")
+    
+    # Load existing Parameters.json
+    with open(CONFIG_PATH, 'r') as f:
+        return json.load(f)
+
+# Initialize model from Parameters.json (or create from Defaults.json if missing)
+model = load_initial_config()
 
 
 def atomic_write_json(path: str, data: dict):
@@ -82,7 +98,10 @@ def write_config_debounced(root: tk.Tk):
 
 def flush_config_to_disk():
     """Immediate write of the current model to CONFIG_PATH."""
-    model["interface"]["updated_unix_s"] = time.time()
+    model["updated_unix_s"] = time.time()
+    # Ensure interface section exists and is updated
+    if "interface" not in model:
+        model["interface"] = {}
     atomic_write_json(CONFIG_PATH, model)
 
 
@@ -101,7 +120,10 @@ class SliderUI:
 
         # ---- RANSAC Distance Threshold (cm)
         ttk.Label(main, text="RANSAC Distance Threshold (cm)").grid(row=0, column=0, sticky="w")
-        self.var_ransac = tk.DoubleVar(value=model["interface"]["ransac_distance_threshold_cm"])
+        # Initialize from loaded config, converting meters to cm
+        initial_ransac_cm = model.get("interface", {}).get("ransac_distance_threshold_cm", 
+                                                            model["ransac"]["distance_threshold"] * 100.0)
+        self.var_ransac = tk.DoubleVar(value=initial_ransac_cm)
         ransac = ttk.Scale(
             main, from_=1.0, to=100.0, orient="horizontal",
             variable=self.var_ransac, command=self._on_change
@@ -112,7 +134,9 @@ class SliderUI:
 
         # ---- DBSCAN epsilon (m)
         ttk.Label(main, text="DBSCAN ε (epsilon radius, m)").grid(row=3, column=0, sticky="w")
-        self.var_eps = tk.DoubleVar(value=model["interface"]["dbscan"]["epsilon_m"])
+        initial_eps = model.get("interface", {}).get("dbscan", {}).get("epsilon_m", 
+                                                                        model["dbscan"]["eps"])
+        self.var_eps = tk.DoubleVar(value=initial_eps)
         eps = ttk.Scale(
             main, from_=0.05, to=2.0, orient="horizontal",
             variable=self.var_eps, command=self._on_change
@@ -123,7 +147,9 @@ class SliderUI:
 
         # ---- DBSCAN min points
         ttk.Label(main, text="DBSCAN Min Points").grid(row=6, column=0, sticky="w")
-        self.var_minpts = tk.IntVar(value=model["interface"]["dbscan"]["min_points"])
+        initial_minpts = model.get("interface", {}).get("dbscan", {}).get("min_points", 
+                                                                          model["dbscan"]["min_points"])
+        self.var_minpts = tk.IntVar(value=initial_minpts)
         minpts = ttk.Scale(
             main, from_=1, to=20, orient="horizontal",
             variable=self.var_minpts, command=self._on_change
@@ -142,14 +168,29 @@ class SliderUI:
     def _on_change(self, *_):
         """Update the in-memory model and schedule a debounced JSON write."""
         # Pull slider values
-        model["interface"]["ransac_distance_threshold_cm"] = float(self.var_ransac.get())
-        model["interface"]["dbscan"]["epsilon_m"] = float(self.var_eps.get())
-        model["interface"]["dbscan"]["min_points"] = int(self.var_minpts.get())
+        ransac_cm = float(self.var_ransac.get())
+        eps_m = float(self.var_eps.get())
+        min_pts = int(self.var_minpts.get())
+        
+        # Update interface section (UI display values) - ensure nested structure exists
+        if "interface" not in model:
+            model["interface"] = {}
+        if "dbscan" not in model["interface"]:
+            model["interface"]["dbscan"] = {}
+            
+        model["interface"]["ransac_distance_threshold_cm"] = ransac_cm
+        model["interface"]["dbscan"]["epsilon_m"] = eps_m
+        model["interface"]["dbscan"]["min_points"] = min_pts
+        
+        # CRITICAL: Update pipeline section (values pipeline actually reads)
+        model["ransac"]["distance_threshold"] = ransac_cm / 100.0  # Convert cm to meters
+        model["dbscan"]["eps"] = eps_m
+        model["dbscan"]["min_points"] = min_pts
 
         # Update numeric labels
-        self.lbl_ransac.config(text=f"{self.var_ransac.get():.1f} cm")
-        self.lbl_eps.config(text=f"{self.var_eps.get():.2f} m")
-        self.lbl_minpts.config(text=f"{self.var_minpts.get()} pts")
+        self.lbl_ransac.config(text=f"{ransac_cm:.1f} cm")
+        self.lbl_eps.config(text=f"{eps_m:.2f} m")
+        self.lbl_minpts.config(text=f"{min_pts} pts")
 
         # Debounced write
         write_config_debounced(self.root)

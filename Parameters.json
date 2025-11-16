@@ -1,6 +1,6 @@
 {
   "ransac": {
-    "distance_threshold": 0.3133191489361702,
+    "distance_threshold": 0.01,
     "ransac_n": 3,
     "num_iterations": 1000
   },
@@ -9,19 +9,12 @@
     "min_points": 10
   },
   "thresholds": {
-    "inlier_ratio": 0.7,
+    "inlier_ratio": 0.65,
     "voxel_size": 0.04,
     "depth_window": 1.0,
     "hazard_width": 0.2,
     "slope_degrees": 35,
     "depth_threshold": 0.04
   },
-  "updated_unix_s": 1763241975.0560682,
-  "interface": {
-    "ransac_distance_threshold_cm": 31.33191489361702,
-    "dbscan": {
-      "epsilon_m": 0.05,
-      "min_points": 10
-    }
-  }
+  "updated_unix_s": 1763321002.684007
 }
