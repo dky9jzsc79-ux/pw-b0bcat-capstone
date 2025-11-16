@@ -3,7 +3,7 @@
 A real-time 3D point cloud processing pipeline for spatial intelligence hazard detection. Identifies and classifies terrain hazards (craters, rocks, slopes) for operator display.
 
 **Target Platform**: Raspberry Pi 5 (8GB) running Python 3.11.2  
-**Current Status**: Phase 2 Complete - Interface Integration  
+**Current Status**: Phase 2.5 Complete - Integrated GUI  
 **Processing Goal**: 4Hz refresh rate
 
 ---
@@ -18,16 +18,14 @@ A real-time 3D point cloud processing pipeline for spatial intelligence hazard d
 5. **Hazard Classification** - Geometric analysis and bounding box generation
 6. **Rendering** - Output assembly for visualization
 
-### User Interface (Phase 2)
+### User Interface (Phase 2.5)
+- **Integrated GUI** (Recommended) - Single window combining:
+  - Interactive 3D visualization with navigation toolbar
+  - Real-time parameter adjustment sliders
+  - Hazard summary display panel
+  - Ground plane points (green), noise (grey), bounding boxes (red/orange)
 - **Console Output** - Detailed text summary of pipeline results
-- **3D Visualization** - Interactive matplotlib scatter plot with:
-  - Ground plane points (green)
-  - Noise points (grey)
-  - Hazard bounding boxes (red=rocks, orange=craters)
-  - Hazard summary in title
-- **Parameter Control GUI** - Tkinter sliders for real-time adjustment:
-  - RANSAC distance threshold
-  - DBSCAN epsilon and min_points
+- **Legacy Options** - Separate visualization and parameter GUI windows
 
 ---
 
@@ -81,29 +79,44 @@ Opens interactive matplotlib window showing point cloud and hazards.
 - Middle click + drag: Pan
 - Close window to exit
 
-### With Parameter Control GUI
+### With Integrated GUI (Recommended - Phase 2.5)
 ```bash
-python main.py --gui
+python main.py --integrated
 ```
-Runs pipeline first, then opens Tkinter window with parameter sliders. Changes saved to `Parameters.json` in real-time.
+Runs pipeline and opens unified interface with embedded 3D visualization, parameter controls, and hazard summary in a single window.
 
-**Note**: On macOS, GUI must run on main thread. Pipeline executes first, then GUI launches (blocks until closed).
+**Features:**
+- **Left Panel**: Interactive 3D visualization with navigation toolbar
+  - Rotate: click + drag
+  - Zoom: scroll wheel or toolbar
+  - Pan: middle-click + drag or toolbar
+  - Save: toolbar button
+- **Right Panel**: 
+  - Parameter sliders (RANSAC, DBSCAN)
+  - Hazard summary display
+  - Real-time config updates
 
 **Parameters:**
 - **RANSAC Distance Threshold** (1-100 cm): Ground plane inlier tolerance
 - **DBSCAN Epsilon** (0.05-2.0 m): Clustering radius
 - **DBSCAN Min Points** (1-20): Minimum cluster size
 
-### Both GUI and Visualization
+**Workflow:**
+1. Adjust parameters with sliders (auto-saved to Parameters.json)
+2. Close window
+3. Re-run `python main.py --integrated` to see updated results
+
+### With Parameter Control GUI (Legacy)
+```bash
+python main.py --gui
+```
+Standalone Tkinter window with parameter sliders only. Changes saved to `Parameters.json` in real-time.
+
+### Both GUI and Visualization (Legacy)
 ```bash
 python main.py --gui --visualize
 ```
-⚠️ **Note**: On macOS, using both flags together is disabled due to GUI framework conflicts. The system will show a warning and run visualization only.
-
-**Recommended Workflow:**
-1. `python main.py --visualize` - View results
-2. `python main.py --gui` - Adjust parameters
-3. `python main.py --visualize` - View updated results
+⚠️ **Note**: On macOS, using both flags together is disabled due to GUI framework conflicts. Use `--integrated` instead for combined interface.
 
 ---
 

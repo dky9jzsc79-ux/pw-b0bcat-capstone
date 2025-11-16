@@ -14,9 +14,10 @@ from mpl_toolkits.mplot3d import Axes3D
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 
-def create_visualization_window(render_dict):
+def create_visualization_figure(render_dict, config=None, figsize=(12, 10)):
     """
-    Create a 3D matplotlib visualization from the render dictionary.
+    Create a 3D matplotlib Figure from the render dictionary without showing it.
+    This can be embedded in Tkinter or shown standalone.
     
     Args:
         render_dict: dict with keys:
@@ -27,13 +28,23 @@ def create_visualization_window(render_dict):
             - 'bounding_boxes': list of dicts with hazard bounding box info
             - 'hazard_summary': dict with hazard analysis results
             - 'plane_equation': dict with ground plane coefficients
+        config: Configuration dict (includes visualization settings)
+        figsize: tuple (width, height) for figure size in inches
     
     Returns:
-        matplotlib.figure.Figure: The created figure (can be shown or embedded)
+        matplotlib.figure.Figure: The created figure (not displayed)
     """
     
+    # Load visualization config with defaults
+    viz_config = config.get('visualization', {}) if config else {}
+    point_sizes = viz_config.get('point_sizes', {'ground': 3, 'noise': 4})
+    line_widths = viz_config.get('line_widths', {'bbox_edges': 3.0, 'grid_lines': 0.5})
+    text_sizes = viz_config.get('text_sizes', {'title': 14, 'axis_labels': 12, 'legend': 10})
+    alpha_values = viz_config.get('alpha_values', {'ground': 0.3, 'noise': 0.6, 'grid': 0.3})
+    view_angles = viz_config.get('view_angles', {'elevation': 20, 'azimuth': 45})
+    
     # Create figure and 3D axes
-    fig = plt.figure(figsize=(12, 10))
+    fig = plt.figure(figsize=figsize)
     ax = fig.add_subplot(111, projection='3d')
     
     # Extract data from render dictionary
@@ -51,8 +62,8 @@ def create_visualization_window(render_dict):
             ground_points[:, 1],
             ground_points[:, 2],
             c=ground_colors,
-            s=1,
-            alpha=0.3,
+            s=point_sizes['ground'],
+            alpha=alpha_values['ground'],
             label='Ground Plane'
         )
     
@@ -63,8 +74,8 @@ def create_visualization_window(render_dict):
             noise_points[:, 1],
             noise_points[:, 2],
             c=noise_colors,
-            s=2,
-            alpha=0.6,
+            s=point_sizes['noise'],
+            alpha=alpha_values['noise'],
             label='Noise/Unclassified'
         )
     
@@ -76,12 +87,14 @@ def create_visualization_window(render_dict):
         bbox_type = bbox['type']
         
         # Create wireframe bounding box
-        draw_bounding_box(ax, min_bound, max_bound, color, bbox_type)
+        draw_bounding_box(ax, min_bound, max_bound, color, bbox_type, 
+                         linewidth=line_widths['bbox_edges'],
+                         fontsize=text_sizes.get('bbox_labels', 10))
     
     # Set labels and title
-    ax.set_xlabel('X (m)', fontsize=10)
-    ax.set_ylabel('Y (m)', fontsize=10)
-    ax.set_zlabel('Z (m)', fontsize=10)
+    ax.set_xlabel('X (m)', fontsize=text_sizes['axis_labels'])
+    ax.set_ylabel('Y (m)', fontsize=text_sizes['axis_labels'])
+    ax.set_zlabel('Z (m)', fontsize=text_sizes['axis_labels'])
     
     # Create title with hazard summary
     slope_status = 'HAZARDOUS' if hazard_summary['slope_hazard'] else 'SAFE'
@@ -95,19 +108,35 @@ def create_visualization_window(render_dict):
     title += f"Craters: {num_craters} | Rocks: {num_rocks} | "
     title += f"Total Hazards: {total_hazards}"
     
-    ax.set_title(title, fontsize=12, fontweight='bold')
+    ax.set_title(title, fontsize=text_sizes['title'], fontweight='bold')
     
     # Add legend
-    ax.legend(loc='upper right', fontsize=9)
+    ax.legend(loc='upper right', fontsize=text_sizes['legend'])
     
-    # Set equal aspect ratio for better visualization
-    set_axes_equal(ax)
+    # Set axes limits (auto-scale or fixed)
+    axes_limits = viz_config.get('axes_limits', {'auto_scale': True})
+    if axes_limits.get('auto_scale', True):
+        # Auto-scale to fit data
+        set_axes_equal(ax)
+    else:
+        # Use fixed operational scale
+        x_range = axes_limits.get('x_range', 30.0)
+        y_range = axes_limits.get('y_range', 30.0)
+        z_range = axes_limits.get('z_range', 10.0)
+        ax.set_xlim([-x_range/2, x_range/2])
+        ax.set_ylim([-y_range/2, y_range/2])
+        ax.set_zlim([0, z_range])
+        
+        # Draw ground plane surface only in fixed-scale mode
+        plane_config = viz_config.get('ground_plane_surface', {'enabled': True})
+        if plane_config.get('enabled', True) and 'plane_equation' in render_dict:
+            draw_ground_plane_surface(ax, render_dict['plane_equation'], viz_config)
     
     # Set viewing angle
-    ax.view_init(elev=20, azim=45)
+    ax.view_init(elev=view_angles['elevation'], azim=view_angles['azimuth'])
     
     # Add grid
-    ax.grid(True, alpha=0.3)
+    ax.grid(True, alpha=alpha_values['grid'])
     
     # Tight layout
     plt.tight_layout()
@@ -115,7 +144,50 @@ def create_visualization_window(render_dict):
     return fig
 
 
-def draw_bounding_box(ax, min_bound, max_bound, color, label):
+def draw_ground_plane_surface(ax, plane_equation, viz_config):
+    """
+    Draw semi-transparent ground plane surface at operational scale.
+    
+    Args:
+        ax: matplotlib 3D axes
+        plane_equation: dict with 'coefficients' [a, b, c, d]
+        viz_config: visualization configuration dict
+    """
+    # Extract plane equation coefficients: ax + by + cz + d = 0
+    coeffs = plane_equation.get('coefficients', [0, 0, 1, 0])
+    a, b, c, d = coeffs
+    
+    # Get scale from config
+    axes_limits = viz_config.get('axes_limits', {})
+    x_range = axes_limits.get('x_range', 30.0)
+    y_range = axes_limits.get('y_range', 30.0)
+    
+    # Create mesh grid
+    plane_config = viz_config.get('ground_plane_surface', {})
+    resolution = plane_config.get('mesh_resolution', 20)
+    x = np.linspace(-x_range/2, x_range/2, resolution)
+    y = np.linspace(-y_range/2, y_range/2, resolution)
+    X, Y = np.meshgrid(x, y)
+    
+    # Calculate Z from plane equation: z = -(ax + by + d) / c
+    if abs(c) > 1e-6:  # Avoid division by zero
+        Z = -(a * X + b * Y + d) / c
+        
+        # Get visualization settings
+        colors = viz_config.get('colors', {})
+        alpha_values = viz_config.get('alpha_values', {})
+        plane_color = colors.get('plane_surface', [0.0, 1.0, 0.0])
+        plane_alpha = alpha_values.get('plane_surface', 0.15)
+        
+        # Plot surface
+        ax.plot_surface(X, Y, Z, 
+                       alpha=plane_alpha,
+                       color=plane_color,
+                       linewidth=0,
+                       antialiased=True)
+
+
+def draw_bounding_box(ax, min_bound, max_bound, color, label, linewidth=2, fontsize=8):
     """
     Draw a wireframe bounding box on the 3D axes.
     
@@ -125,6 +197,8 @@ def draw_bounding_box(ax, min_bound, max_bound, color, label):
         max_bound: [x_max, y_max, z_max]
         color: [r, g, b] color values
         label: string label for the box type
+        linewidth: line width for bbox edges
+        fontsize: font size for bbox label
     """
     
     # Define the 8 corners of the bounding box
@@ -157,7 +231,7 @@ def draw_bounding_box(ax, min_bound, max_bound, color, label):
             points[:, 1],
             points[:, 2],
             color=color,
-            linewidth=2,
+            linewidth=linewidth,
             alpha=0.8
         )
     
@@ -167,7 +241,7 @@ def draw_bounding_box(ax, min_bound, max_bound, color, label):
         center[0], center[1], center[2],
         label.upper(),
         color=color,
-        fontsize=8,
+        fontsize=fontsize,
         fontweight='bold',
         ha='center'
     )
@@ -206,15 +280,31 @@ def set_axes_equal(ax):
     ax.set_zlim3d([z_middle - max_range/2, z_middle + max_range/2])
 
 
-def launch_visualization(render_dict):
+def create_visualization_window(render_dict, config=None):
+    """
+    Legacy function name for backward compatibility.
+    Calls create_visualization_figure with default figsize.
+    
+    Args:
+        render_dict: render dictionary from pipeline
+        config: Configuration dict (optional)
+    
+    Returns:
+        matplotlib.figure.Figure: The created figure
+    """
+    return create_visualization_figure(render_dict, config, figsize=(12, 10))
+
+
+def launch_visualization(render_dict, config=None):
     """
     Convenience function to create and display the visualization window.
     
     Args:
         render_dict: render dictionary from pipeline
+        config: Configuration dict (optional)
     """
     
-    fig = create_visualization_window(render_dict)
+    fig = create_visualization_figure(render_dict, config)
     plt.show()
 
 

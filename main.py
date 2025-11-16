@@ -84,7 +84,8 @@ Examples:
   python main.py                     # Run pipeline with console output only
   python main.py --visualize         # Run pipeline and show 3D visualization
   python main.py --gui               # Run pipeline and launch parameter GUI
-  python main.py --gui --visualize   # Run pipeline with both GUI and visualization
+  python main.py --integrated        # Run pipeline with integrated GUI (recommended)
+  python main.py --gui --visualize   # Run pipeline with both GUI and visualization (legacy)
         """
     )
     parser.add_argument(
@@ -96,6 +97,11 @@ Examples:
         '--visualize',
         action='store_true',
         help='Display 3D visualization of pipeline results'
+    )
+    parser.add_argument(
+        '--integrated',
+        action='store_true',
+        help='Launch integrated GUI with embedded visualization and parameter controls (Phase 2.5)'
     )
     
     args = parser.parse_args()
@@ -143,6 +149,30 @@ Examples:
         print(f"  - {len(render_dict['bounding_boxes'])} bounding boxes")
         print("\n✓ Pipeline execution successful!")
         
+        # Launch integrated GUI if requested (Phase 2.5)
+        if args.integrated:
+            print("\n" + "="*60)
+            print("Launching integrated GUI (Phase 2.5)...")
+            print("="*60)
+            print("Features:")
+            print("  • 3D visualization with interactive controls")
+            print("  • Real-time parameter adjustment")
+            print("  • Hazard summary display")
+            print("  • Close window and re-run main.py to see updated results")
+            print("="*60)
+            try:
+                from interface.integrated_gui import launch_integrated_gui
+                launch_integrated_gui(render_dict, config)
+                print("\n✓ Integrated GUI closed")
+            except ImportError as e:
+                print(f"⚠ Warning: Could not launch integrated GUI: {e}")
+                print("  Make sure matplotlib and tkinter are installed.")
+            except Exception as e:
+                print(f"⚠ Warning: Integrated GUI error: {e}")
+                import traceback
+                traceback.print_exc()
+            return 0
+        
         # Check for incompatible options on macOS
         if args.visualize and args.gui:
             print("\n" + "="*60)
@@ -161,7 +191,7 @@ Examples:
             print("\nLaunching 3D visualization...")
             try:
                 from interface.visualization import launch_visualization
-                launch_visualization(render_dict)
+                launch_visualization(render_dict, config)
                 print("✓ Visualization window closed")
             except ImportError as e:
                 print(f"⚠ Warning: Could not launch visualization: {e}")

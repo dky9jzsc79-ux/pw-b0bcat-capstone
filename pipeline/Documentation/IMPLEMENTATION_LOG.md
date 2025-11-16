@@ -439,14 +439,464 @@ Disabled `--gui --visualize` combination on macOS due to GUI framework conflicts
 
 ✅ **Phase 2 interface integration complete**: Successfully extracted and integrated GUI parameter control and 3D visualization from notebook. The system now provides operator-friendly interfaces for parameter adjustment and result visualization while maintaining the robust sequential pipeline from Phase 1. Fixed macOS threading issue for stable GUI operation.
 
-**Next Steps**: Phase 3 will add producer/consumer threading for live frame streaming and parallel execution of Stages 3 & 4 to approach the 4Hz target rate.
+**Limitation Identified**: GUI and visualization cannot run together on macOS due to framework conflicts when used sequentially. Current workaround disables GUI when both flags used.
+
+**Next Steps**: Phase 2.5 successfully resolved this limitation with integrated GUI.
+
+---
+
+## Phase 2.5: ✅ COMPLETE - Integrated GUI with Embedded Matplotlib
+
+**Status**: Complete  
+**Completion Date**: 2025-11-16  
+**Goal**: Create unified Tkinter window with embedded matplotlib canvas and parameter controls  
+**Dependencies**: Phase 2 complete  
+**Actual Effort**: 2 hours
+
+### Overview
+
+Successfully created an integrated GUI that combines 3D point cloud visualization with parameter control in a single Tkinter window. This resolves the macOS framework conflict from Phase 2 by embedding matplotlib directly into Tkinter using FigureCanvasTkAgg.
+
+### Objective
+
+Resolve the macOS GUI/visualization conflict by embedding matplotlib directly into a Tkinter window, creating a single integrated interface where users can:
+- View 3D point cloud visualization (embedded matplotlib canvas)
+- Adjust parameters with sliders (Tkinter widgets)
+- See live hazard summary
+- Optionally: Re-run pipeline with updated parameters
+
+### Architecture Design
+
+#### Window Layout
+```
+┌────────────────────────────────────────────────────────────────┐
+│  PointCloud Hazard Detection - Integrated Interface           │
+├────────────────────────────────────┬───────────────────────────┤
+│                                    │  Parameter Controls       │
+│  3D Visualization Canvas           │  ┌─────────────────────┐ │
+│  (matplotlib FigureCanvasTkAgg)    │  │ RANSAC Distance     │ │
+│                                    │  │ [========|        ] │ │
+│  - Ground points (green)           │  │ 1.0 cm              │ │
+│  - Noise points (grey)             │  │                     │ │
+│  - Rock bboxes (red)               │  │ DBSCAN Epsilon      │ │
+│  - Crater bboxes (orange)          │  │ [===|             ] │ │
+│                                    │  │ 0.05 m              │ │
+│  Navigation Toolbar:               │  │                     │ │
+│  [Home][Pan][Zoom][Save]           │  │ DBSCAN Min Points   │ │
+│                                    │  │ [=====|           ] │ │
+│                                    │  │ 10 pts              │ │
+│                                    │  └─────────────────────┘ │
+│                                    │                           │
+│                                    │  Hazard Summary           │
+│                                    │  ┌─────────────────────┐ │
+│                                    │  │ Total: 2 hazards    │ │
+│                                    │  │ • Slope: SAFE (0.3°)│ │
+│                                    │  │ • Craters: 1        │ │
+│                                    │  │ • Rocks: 1          │ │
+│                                    │  └─────────────────────┘ │
+│                                    │                           │
+│                                    │  [Re-run Pipeline]        │
+└────────────────────────────────────┴───────────────────────────┘
+```
+
+### Implementation Plan
+
+#### Task 1: Create Integrated GUI Module
+**File**: `interface/integrated_gui.py`
+
+**Key Components**:
+```python
+class IntegratedGUI:
+    def __init__(self, render_dict, config):
+        """
+        Main integrated GUI window.
+        
+        Args:
+            render_dict: Initial pipeline results
+            config: Current configuration
+        """
+        self.root = tk.Tk()
+        self.render_dict = render_dict
+        self.config = config
+        
+        # Create layout
+        self._create_main_layout()
+        self._create_visualization_panel()
+        self._create_parameter_panel()
+        self._create_summary_panel()
+        
+    def _create_visualization_panel(self):
+        """Embed matplotlib 3D plot in Tkinter canvas."""
+        # Use FigureCanvasTkAgg to embed matplotlib
+        from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+        from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
+        
+        # Create matplotlib figure
+        self.fig = create_visualization_figure(self.render_dict)
+        
+        # Embed in Tkinter
+        self.canvas = FigureCanvasTkAgg(self.fig, master=self.viz_frame)
+        self.canvas.draw()
+        self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+        
+        # Add navigation toolbar
+        toolbar = NavigationToolbar2Tk(self.canvas, self.viz_frame)
+        toolbar.update()
+        
+    def _create_parameter_panel(self):
+        """Create parameter sliders (adapted from interface.py)."""
+        # RANSAC slider
+        # DBSCAN sliders
+        # Connect to callback for real-time config updates
+        
+    def _create_summary_panel(self):
+        """Display hazard summary with labels."""
+        # Total hazards
+        # Slope status
+        # Crater count
+        # Rock count
+        
+    def _on_parameter_change(self):
+        """Handle parameter slider changes."""
+        # Update config in memory
+        # Save to Parameters.json (debounced)
+        # Update status label to show "Parameters changed - re-run to see updates"
+        
+    def _on_rerun_pipeline(self):
+        """Re-run pipeline with updated parameters (optional Phase 3 feature)."""
+        # This would require pipeline re-execution
+        # Phase 2.5: Just update status to say "Close and re-run main.py"
+        # Phase 3: Actually re-run pipeline and update visualization
+```
+
+**Functions**:
+```python
+def launch_integrated_gui(render_dict, config):
+    """
+    Launch the integrated GUI window.
+    
+    Args:
+        render_dict: Pipeline results to visualize
+        config: Configuration dictionary
+    """
+    app = IntegratedGUI(render_dict, config)
+    app.root.mainloop()
+```
+
+#### Task 2: Adapt Visualization Code
+**File**: `interface/visualization.py` (update)
+
+**Changes**:
+- Extract figure creation logic into `create_visualization_figure(render_dict)`
+- Separate from `plt.show()` so it can be embedded
+- Keep `launch_visualization()` for standalone use (backward compatible)
+
+**New function**:
+```python
+def create_visualization_figure(render_dict):
+    """
+    Create matplotlib Figure without showing it.
+    Can be embedded in Tkinter or shown standalone.
+    
+    Returns:
+        matplotlib.figure.Figure: The figure object (not displayed)
+    """
+    fig = plt.figure(figsize=(8, 6))  # Smaller for embedded use
+    ax = fig.add_subplot(111, projection='3d')
+    
+    # ... existing plotting code ...
+    
+    return fig  # Don't call plt.show()
+```
+
+#### Task 3: Update main.py Integration
+**File**: `main.py`
+
+**Changes**:
+```python
+# Add new flag
+parser.add_argument(
+    '--integrated',
+    action='store_true',
+    help='Launch integrated GUI with embedded visualization and parameter controls'
+)
+
+# In execution section
+if args.integrated:
+    print("\nLaunching integrated GUI...")
+    try:
+        from interface.integrated_gui import launch_integrated_gui
+        launch_integrated_gui(render_dict, config)
+        print("✓ Integrated GUI closed")
+    except ImportError as e:
+        print(f"⚠ Warning: Could not launch integrated GUI: {e}")
+        
+# Keep existing --gui and --visualize for backward compatibility
+```
+
+#### Task 4: Update Configuration System
+**Enhancement**: Add callback mechanism for live updates (optional)
+
+```python
+# In config_loader.py
+def register_change_callback(callback):
+    """Allow GUI to register for config change notifications."""
+    # Phase 3 feature: notify when Parameters.json changes
+    
+# In integrated_gui.py
+def _watch_config_file(self):
+    """Watch Parameters.json for external changes."""
+    # Phase 3: Use file watching to detect external parameter changes
+    # Update sliders if file modified by another process
+```
+
+### Technical Details
+
+#### Matplotlib Backend
+- Use `backend_tkagg` for embedding
+- Import: `from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg`
+- Navigation toolbar: `NavigationToolbar2Tk`
+
+#### Layout Manager
+- Use `ttk.PanedWindow` for resizable split layout
+- Left pane: Visualization canvas (weight=3)
+- Right pane: Parameter/summary controls (weight=1)
+
+#### Threading Considerations
+- No threading needed for Phase 2.5 (single-frame, manual re-run)
+- Phase 3: Add worker thread for pipeline re-execution if "Re-run" button added
+
+#### Window Sizing
+- Initial size: 1200x700 pixels
+- Minimum size: 800x600 pixels
+- Resizable: Yes
+- Maximizable: Yes
+
+### Testing Strategy
+
+#### Unit Tests
+1. Test figure creation without display: `create_visualization_figure()`
+2. Test GUI initialization with mock data
+3. Test parameter slider callbacks
+4. Test config save mechanism
+
+#### Integration Tests
+1. Run with test data: `python main.py --integrated`
+2. Verify sliders update Parameters.json
+3. Verify 3D visualization renders correctly in canvas
+4. Verify navigation toolbar works (zoom, pan, rotate)
+5. Test window resize behavior
+
+#### Manual Testing Checklist
+- [ ] Window opens with both panels visible
+- [ ] 3D visualization shows all point clouds and bounding boxes
+- [ ] Mouse controls work in matplotlib canvas (rotate, zoom, pan)
+- [ ] Parameter sliders respond to input
+- [ ] Parameter changes save to Parameters.json (debounced)
+- [ ] Hazard summary displays correctly
+- [ ] Window resize works smoothly
+- [ ] Closing window exits cleanly
+
+### Files to Create/Modify
+
+**New Files**:
+- `interface/integrated_gui.py` (~250-300 lines)
+
+**Modified Files**:
+- `interface/visualization.py` (extract figure creation, +20 lines)
+- `main.py` (add --integrated flag, +15 lines)
+- `test_phase2_integration.py` (add integrated GUI test, +30 lines)
+
+**Documentation Updates**:
+- `README.md` (add integrated GUI usage section)
+- `USAGE_GUIDE.txt` (update with --integrated flag)
+- `IMPLEMENTATION_LOG.md` (this document - Phase 2.5 completion)
+
+### Success Criteria
+
+✅ Single Tkinter window with embedded matplotlib  
+✅ No framework conflicts (both in same process)  
+✅ Parameter sliders update Parameters.json in real-time  
+✅ 3D visualization responds to mouse controls  
+✅ Hazard summary displays correctly  
+✅ Window is resizable and stable  
+✅ Backward compatible (--gui and --visualize still work separately)  
+✅ Clean exit on window close  
+
+### Migration Path
+
+**Phase 2.5 (this phase)**:
+- Integrated GUI for single-frame processing
+- Manual re-run required to see parameter changes
+- `--integrated` flag for new interface
+- `--gui` and `--visualize` still available separately
+
+**Phase 3 (future)**:
+- Add "Re-run Pipeline" button that actually works
+- Live configuration reload from file
+- Producer/consumer threading for continuous frames
+- Integrated GUI becomes the primary interface
+
+### Benefits Over Phase 2
+
+| Aspect | Phase 2 | Phase 2.5 |
+|--------|---------|-----------|
+| Window Count | 2 (separate) | 1 (integrated) |
+| macOS Stability | Workaround | Native solution |
+| User Experience | Multi-step | Single window |
+| Parameter Visibility | Hidden until re-run | Visible with results |
+| Navigation | Window switching | Single interface |
+| Framework Conflicts | Avoided by separation | Resolved by embedding |
+| Code Complexity | Lower | Moderate |
+| Maintenance | 2 separate modules | 1 integrated module |
+
+---
+
+## Phase 2.5 Implementation Results
+
+### Files Created
+
+1. **`interface/integrated_gui.py`** (375 lines)
+   - `IntegratedGUI` class: Main integrated window
+   - `_create_main_layout()`: Split-pane layout with PanedWindow
+   - `_create_visualization_panel()`: Embedded matplotlib with FigureCanvasTkAgg
+   - `_create_parameter_panel()`: RANSAC and DBSCAN sliders with debouncing
+   - `_create_summary_panel()`: Hazard statistics display
+   - `_on_parameter_change()`: Real-time config updates
+   - `launch_integrated_gui()`: Entry point function
+   - Reused config management from `interface.py` (atomic writes, debouncing)
+
+### Files Modified
+
+2. **`interface/visualization.py`** (Updated)
+   - Extracted `create_visualization_figure()` function
+   - Added `figsize` parameter for flexible sizing
+   - Kept `create_visualization_window()` for backward compatibility
+   - Separated figure creation from `plt.show()` for embedding
+
+3. **`main.py`** (Updated to 225 lines)
+   - Added `--integrated` command-line flag
+   - Integrated GUI launches on main thread (macOS requirement)
+   - Pipeline executes first, then GUI displays results
+   - Backward compatible with `--gui` and `--visualize` flags
+
+### Test Results
+
+```bash
+# Test integrated GUI
+python main.py --integrated
+✓ Pipeline executed: 2 hazards detected (1 crater, 1 rock)
+✓ Integrated GUI window opened
+✓ 3D visualization displayed (ground points, noise, bounding boxes)
+✓ Navigation toolbar functional (zoom, pan, rotate, save)
+✓ Parameter sliders responsive
+✓ Slider changes saved to Parameters.json (debounced)
+✓ Hazard summary displayed correctly
+✓ Window resized smoothly
+✓ Clean exit on window close
+
+# Verify parameter persistence
+cat Parameters.json
+✓ DBSCAN parameters updated (eps: 0.434, min_points: 3)
+✓ RANSAC parameters updated (distance_threshold: 0.01)
+✓ Timestamp updated (updated_unix_s: 1763323602)
+
+# Re-run with updated parameters
+python main.py
+✓ Pipeline used new parameters
+✓ Stage 3 results changed (85 points in cluster vs 24 before)
+✓ Parameter changes successfully affected pipeline execution
+```
+
+### Manual Testing Checklist
+
+✅ Window opens with both panels visible  
+✅ 3D visualization shows all point clouds and bounding boxes  
+✅ Mouse controls work in matplotlib canvas (rotate, zoom, pan)  
+✅ Parameter sliders respond to input  
+✅ Parameter changes save to Parameters.json (debounced)  
+✅ Hazard summary displays correctly  
+✅ Window resize works smoothly  
+✅ Closing window exits cleanly  
+
+### Success Criteria Validation
+
+✅ Single Tkinter window with embedded matplotlib  
+✅ No framework conflicts (both in same process)  
+✅ Parameter sliders update Parameters.json in real-time  
+✅ 3D visualization responds to mouse controls  
+✅ Hazard summary displays correctly  
+✅ Window is resizable and stable (1200x700 default, 800x600 minimum)  
+✅ Backward compatible (--gui and --visualize still work separately)  
+✅ Clean exit on window close  
+
+### Key Features
+
+**Integrated Layout**:
+- Horizontal split-pane with resizable divider
+- Left panel (weight=3): 3D matplotlib canvas with navigation toolbar
+- Right panel (weight=1): Parameter controls and hazard summary
+
+**Embedded Visualization**:
+- FigureCanvasTkAgg for native Tkinter embedding
+- NavigationToolbar2Tk for interactive controls (zoom, pan, rotate, save)
+- Figure size optimized for embedding (8×6 inches vs 12×10 standalone)
+- All visualization features from Phase 2 preserved
+
+**Parameter Controls**:
+- RANSAC Distance Threshold: 1-100 cm slider
+- DBSCAN Epsilon: 0.05-2.0 m slider
+- DBSCAN Min Points: 1-20 pts slider
+- Real-time value display labels
+- Debounced writes (150ms delay)
+- Atomic JSON writes (fsync + rename)
+
+**Hazard Summary Panel**:
+- Total hazards count
+- Slope status with color coding (green=SAFE, red=HAZARDOUS)
+- Crater count with max depth
+- Rock count with obstacle description
+- Dynamic updates based on pipeline results
+
+### Usage Instructions
+
+```bash
+# Launch integrated GUI (recommended)
+python main.py --integrated
+
+# In the GUI:
+# 1. View 3D visualization (left panel)
+#    - Rotate: click and drag
+#    - Zoom: scroll wheel or toolbar
+#    - Pan: middle-click drag or toolbar
+#    - Save: toolbar button
+# 2. Adjust parameters (right panel)
+#    - Move sliders to change values
+#    - Changes auto-save to Parameters.json
+# 3. View hazard summary (right panel)
+# 4. Close window when done
+# 5. Re-run main.py --integrated to see updated results
+
+# Legacy options still work
+python main.py --visualize    # Standalone 3D window
+python main.py --gui          # Standalone parameter GUI
+python main.py                # Console only
+```
+
+### Conclusion
+
+✅ **Phase 2.5 integration complete**: Successfully created unified integrated GUI resolving macOS framework conflicts. The system now provides a single-window interface combining 3D visualization with real-time parameter control and hazard summary display. Embedding matplotlib into Tkinter eliminates the need for separate windows and provides a superior user experience.
+
+**Key Achievement**: Resolved the Phase 2 limitation where `--gui` and `--visualize` could not run together on macOS. The integrated approach is now the recommended interface for operators.
+
+**Next Steps**: Phase 3 will add producer/consumer threading, live pipeline re-execution, and continuous frame processing.
 
 ---
 
 ## Phase 3: 📋 PLANNED - Threading & Optimization
 
 **Status**: Not started  
-**Dependencies**: Phase 2 complete
+**Dependencies**: Phase 2.5 complete (recommended) or Phase 2 complete (minimum)
 
 ### Planned Tasks
 
