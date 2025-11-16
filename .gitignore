@@ -15,6 +15,10 @@ venv-mac/
 # Reads in Defaults, stores status of interface after runtime
 params.json
 
+# Test artifacts
+test_visualization.png
+test_*.png
+
 # No longer all Jupyter Notebook files
 
 # Ignore the notebook checkpoints folder

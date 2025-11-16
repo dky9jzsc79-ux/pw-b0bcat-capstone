@@ -6,13 +6,94 @@ This plan outlines the process of refactoring the `pipeline-final-notebook.ipynb
 
 **Current State**: The notebook implements a **sequential pipeline** (Stages 1→2→3→4→5→6) that is fully functional and validated. This refactoring will extract the sequential logic into modules first, then add concurrency in a second phase.
 
+**Implementation Log**: See `IMPLEMENTATION_LOG.md` for completed work and status updates.
+
 **Phased Approach**:
-- **Phase 1** (Immediate): Extract sequential pipeline into modules with same execution order as notebook
-- **Phase 2** (Future): Add threading/concurrency for Stages 3 & 4 parallel execution
+- **Phase 1** ✅ COMPLETE: Extract sequential pipeline into modules with same execution order as notebook
+- **Phase 2** (In Progress): Interface integration and visualization
+- **Phase 3** (Future): Add threading/concurrency for Stages 3 & 4 parallel execution
+- **Phase 4** (Future): Deployment to Raspberry Pi 5
+
+## 1.1 Development Strategy: Mac → Pi Deployment
+
+### ✅ Recommended Workflow
+
+**Rationale**: Finalize complete system on MacBook before deploying to Raspberry Pi for maximum productivity and risk reduction.
+
+```
+Phase 1 (Mac): ✅ COMPLETE - Sequential Pipeline
+  ✓ Sequential pipeline refactored and validated
+  ✓ All 6 stages working with test data
+  ✓ Modules: config_loader, ground_plane, hazard_detection, classification, rendering
+  ✓ Main orchestrator: main.py
+  ✓ See IMPLEMENTATION_LOG.md for details
+
+Phase 2 (Mac): 🎯 CURRENT - Interface Integration
+  → Extract interface from notebook Cell 12 (Tkinter parameter controls)
+  → Extract 3D visualization from Cell 13 (matplotlib in tkinter)
+  → Integrate interface ↔ Parameters.json ↔ pipeline flow
+  → Test complete system with live parameter updates
+  → Validate end-to-end functionality on Mac
+
+Phase 3 (Mac - Optional): Threading & Optimization
+  → Add threading for Stages 3 & 4 parallelization
+  → Implement producer/consumer pattern with frame queue
+  → Test simulated 4Hz frame stream
+  → Profile and optimize for target timing
+  → Validate concurrency safety
+
+Phase 4 (Mac - Final Validation): Pre-Deployment
+  → Complete integration testing with all components
+  → Document deployment requirements for Pi
+  → Create Pi-specific setup script
+  → Tag release version in git
+  → Prepare deployment checklist
+
+Phase 5 (Pi - Deployment): Hardware Integration
+  → git pull on Raspberry Pi
+  → Install headless Open3D (if GUI not needed)
+  → Run validation with golden_test_data.pcd
+  → Integrate with hardware point cloud source
+  → Performance tuning for 4Hz on Pi hardware
+  → Production deployment and monitoring
+```
+
+### Why Mac-First Approach?
+
+**Development Speed**
+- Full IDE with debugging, linting, autocomplete
+- Faster iteration cycles (no SSH lag)
+- Easy git operations and version control
+- Multiple terminal windows for parallel testing
+
+**Resource Availability**
+- More RAM and faster CPU during development
+- No hardware constraints during prototyping
+- Can run intensive visualization without lag
+- Easy rollback with git if issues arise
+
+**Testing Flexibility**
+- Test with Open3D's full visualization capabilities
+- Validate all pipeline stages interactively in notebooks
+- Profile performance without hardware noise
+- Debug threading/concurrency in comfortable environment
+
+**Risk Reduction**
+- Don't discover bugs during Pi deployment
+- Validate complete system before hardware commitment
+- Test edge cases with various point cloud datasets
+- Ensure 4Hz target is achievable before deploying
+
+**Pi-Specific Concerns (Handle Last)**
+- Headless Open3D installation (deployment concern)
+- ARM64 package compatibility (deployment concern)
+- GPIO/camera hardware integration (deployment concern)
+- Real-time performance tuning (optimization after validation)
+- Power/thermal constraints (production concern)
 
 ## 2. Target File Structure
 
-### Phase 1: Sequential Module Extraction
+### Phase 1: Sequential Module Extraction ✅ COMPLETE
 
 ```
 /Users/msmith/pw-b0bcat/
@@ -29,7 +110,19 @@ This plan outlines the process of refactoring the `pipeline-final-notebook.ipynb
     └── interface.py             # Tkinter parameter control GUI
 ```
 
-### Phase 2: Concurrent Architecture (Future)
+### Phase 2: Interface Integration (Current)
+
+```
+/Users/msmith/pw-b0bcat/
+├── interface/
+│   ├── __init__.py
+│   ├── parameter_control.py     # Tkinter GUI with sliders (from Cell 12)
+│   └── visualization.py         # 3D matplotlib window (from Cell 13)
+├── main.py                      # Updated to include GUI launch option
+└── Parameters.json              # Runtime config (updated by interface)
+```
+
+### Phase 3: Concurrent Architecture (Future)
 
 ```
 /Users/msmith/pw-b0bcat/
@@ -61,7 +154,112 @@ This plan outlines the process of refactoring the `pipeline-final-notebook.ipynb
   - Phase 1: Sequential execution (load frame → Stage 1 → 2 → 3 → 4 → 5 → 6)
   - Phase 2: Threaded execution with parallel Stages 3 & 4
 
-## 3. Refactoring Steps (Phase 1: Sequential Extraction)
+## 3. Refactoring Steps
+
+### Phase 1: Sequential Extraction ✅ COMPLETE
+
+**Status**: All steps completed. See `IMPLEMENTATION_LOG.md` for details.
+
+Summary of completed work:
+- ✅ Step 1: `ground_plane.py` - Stages 1 & 2 extracted
+- ✅ Step 2: `hazard_detection.py` - Stages 3 & 4 extracted
+- ✅ Step 3: `classification.py` - Stage 5 extracted
+- ✅ Step 4: `rendering.py` - Stage 6 extracted
+- ✅ Step 5: `main.py` - Sequential orchestrator created
+- ✅ Validation: Pipeline tested and producing correct results
+
+### Phase 2: Interface Integration (Current Steps)
+
+#### Step 1: Extract Parameter Control GUI (Notebook Cell 12)
+
+Source: `pipeline-final-notebook.ipynb` Cell 12
+
+**Create**: `interface/parameter_control.py`
+
+**Function**: `launch_parameter_gui(config_path='Parameters.json')`
+
+Logic:
+- Create Tkinter window with sliders for all parameters
+- Load current values from Parameters.json
+- Update Parameters.json on slider change (atomic writes)
+- Real-time debouncing (150ms delay)
+- Unit conversion: RANSAC slider (cm) → file (meters)
+- Status display showing last update timestamp
+
+**Features**:
+- Sliders for: RANSAC distance, DBSCAN eps/min_points, depth thresholds
+- "Reset to Defaults" button
+- "Reload Pipeline" button (for testing)
+- Current values display
+
+---
+
+#### Step 2: Extract 3D Visualization Window (Notebook Cell 13)
+
+Source: `pipeline-final-notebook.ipynb` Cell 13
+
+**Create**: `interface/visualization.py`
+
+**Function**: `create_visualization_window(render_dict) -> Figure`
+
+Logic:
+- Create matplotlib 3D figure
+- Plot ground points (green), noise points (grey)
+- Draw bounding boxes for hazards (red=rocks, orange=craters)
+- Display hazard summary as text overlay
+- Interactive rotation/zoom controls
+- Embed in Tkinter window for unified interface
+
+**Returns**: matplotlib Figure object (can be embedded or shown standalone)
+
+---
+
+#### Step 3: Integrate Interface with Pipeline
+
+**Modify**: `main.py`
+
+Add GUI mode:
+```python
+def main_with_gui():
+    """Launch pipeline with parameter control interface"""
+    import threading
+    from interface.parameter_control import launch_parameter_gui
+    from interface.visualization import create_visualization_window
+    
+    # Launch parameter control in separate thread
+    gui_thread = threading.Thread(target=launch_parameter_gui)
+    gui_thread.daemon = True
+    gui_thread.start()
+    
+    # Run pipeline and show visualization
+    config = load_config()
+    pcd_frame = load_test_data()
+    render_dict = process_frame(pcd_frame, config)
+    create_visualization_window(render_dict)
+```
+
+Add command-line arguments:
+```bash
+python main.py              # Headless mode (current behavior)
+python main.py --gui        # Launch with parameter control + visualization
+python main.py --visualize  # Run once and show 3D plot
+```
+
+---
+
+#### Step 4: Test Integrated System
+
+**Validation Tasks**:
+1. Launch GUI mode: `python main.py --gui`
+2. Verify parameter sliders update Parameters.json
+3. Reload pipeline and verify parameters take effect
+4. Verify 3D visualization displays correctly
+5. Test "Reset to Defaults" functionality
+6. Verify interface persists changes across restarts
+
+---
+
+## 3.1 Original Phase 1 Steps (Archived for Reference)
 
 ### Step 1: Extract `ground_plane.py` (Stages 1 & 2)
 
@@ -198,7 +396,7 @@ if __name__ == "__main__":
     main()
 ```
 
-## 4. Phase 2: Add Concurrency (Future Enhancement)
+## 4. Phase 3: Add Concurrency (Future Enhancement)
 
 **Objective**: Parallelize Stages 3 & 4 to improve throughput (target 4Hz frame rate on Raspberry Pi 5)
 

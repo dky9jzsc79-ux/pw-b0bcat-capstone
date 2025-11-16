@@ -5,11 +5,14 @@ import time
 import tkinter as tk
 from tkinter import ttk
 import tkinter.font as tkfont
+from pathlib import Path
 
 # ----------------------------
 # Config / JSON output location
 # ----------------------------
-CONFIG_PATH = "Parameters.json"
+# Use absolute paths relative to project root (one level up from interface/)
+_PROJECT_ROOT = Path(__file__).parent.parent
+CONFIG_PATH = str(_PROJECT_ROOT / "Parameters.json")
 
 # -------------
 # Debounce state
@@ -21,7 +24,7 @@ _pending_write_after_id = None
 # ----------------------
 # Configuration paths
 # ----------------------
-DEFAULTS_PATH = "Defaults.json"
+DEFAULTS_PATH = str(_PROJECT_ROOT / "Defaults.json")
 
 # ----------------------
 # Shared in-memory model
