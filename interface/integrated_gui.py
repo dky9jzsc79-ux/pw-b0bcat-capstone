@@ -104,6 +104,10 @@ class IntegratedGUI:
         self.root = tk.Tk()
         self.root.title("PointCloud Hazard Detection - Integrated Interface")
         
+        # Configure style for touch-friendly sliders
+        style = ttk.Style()
+        style.configure('Thick.Horizontal.TScale', sliderlength=40, sliderrelief=tk.RAISED)
+        
         # Set window size and make it resizable
         self.root.geometry("1200x700")
         self.root.minsize(800, 600)
@@ -171,9 +175,10 @@ class IntegratedGUI:
         
         ransac_scale = ttk.Scale(
             param_frame, from_=0.01, to=5.0, orient="horizontal",
-            variable=self.var_ransac, command=self._on_parameter_change
+            variable=self.var_ransac, command=self._on_parameter_change,
+            style='Thick.Horizontal.TScale', length=300
         )
-        ransac_scale.grid(row=1, column=0, sticky="ew", pady=(0, 2))
+        ransac_scale.grid(row=1, column=0, sticky="ew", pady=(0, 5))
         
         self.lbl_ransac = ttk.Label(param_frame, text=f"{self.var_ransac.get():.1f} cm")
         self.lbl_ransac.grid(row=2, column=0, sticky="w", pady=(0, 10))
@@ -191,9 +196,10 @@ class IntegratedGUI:
         
         eps_scale = ttk.Scale(
             param_frame, from_=0.0001, to=0.05, orient="horizontal",
-            variable=self.var_eps, command=self._on_parameter_change
+            variable=self.var_eps, command=self._on_parameter_change,
+            style='Thick.Horizontal.TScale', length=300
         )
-        eps_scale.grid(row=4, column=0, sticky="ew", pady=(0, 2))
+        eps_scale.grid(row=4, column=0, sticky="ew", pady=(0, 5))
         
         self.lbl_eps = ttk.Label(param_frame, text=f"{self.var_eps.get():.2f} m")
         self.lbl_eps.grid(row=5, column=0, sticky="w", pady=(0, 10))
@@ -211,9 +217,10 @@ class IntegratedGUI:
         
         minpts_scale = ttk.Scale(
             param_frame, from_=1, to=10, orient="horizontal",
-            variable=self.var_minpts, command=self._on_parameter_change
+            variable=self.var_minpts, command=self._on_parameter_change,
+            style='Thick.Horizontal.TScale', length=300
         )
-        minpts_scale.grid(row=7, column=0, sticky="ew", pady=(0, 2))
+        minpts_scale.grid(row=7, column=0, sticky="ew", pady=(0, 5))
         
         self.lbl_minpts = ttk.Label(param_frame, text=f"{self.var_minpts.get()} pts")
         self.lbl_minpts.grid(row=8, column=0, sticky="w", pady=(0, 10))

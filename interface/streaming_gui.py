@@ -29,7 +29,7 @@ class StreamingIntegratedGUI:
     as frames are processed by the pipeline.
     """
     
-    def __init__(self, render_queue, config, initial_render_dict=None):
+    def __init__(self, render_queue, config, initial_render_dict=None, pause_event=None):
         """
         Initialize streaming GUI.
         
@@ -37,10 +37,12 @@ class StreamingIntegratedGUI:
             render_queue: Queue containing processed render_dict results
             config: Current configuration dictionary
             initial_render_dict: Optional initial frame to display
+            pause_event: Optional threading.Event to control producer pause state
         """
         self.render_queue = render_queue
         self.config = config
         self.current_render_dict = initial_render_dict
+        self.pause_event = pause_event
         
         # Streaming state
         self.running = True
@@ -54,6 +56,10 @@ class StreamingIntegratedGUI:
         self.root.title("PointCloud Hazard Detection - Streaming Mode (Phase 3.5)")
         self.root.geometry("1400x800")
         self.root.protocol("WM_DELETE_WINDOW", self._on_closing)
+        
+        # Configure style for touch-friendly sliders
+        style = ttk.Style()
+        style.configure('Thick.Horizontal.TScale', sliderlength=40, sliderrelief=tk.RAISED)
         
         # Create layout
         self._create_main_layout()
@@ -178,9 +184,10 @@ class StreamingIntegratedGUI:
         
         ransac_scale = ttk.Scale(
             param_group, from_=0.01, to=5.0, orient="horizontal",
-            variable=self.var_ransac, command=self._on_parameter_change
+            variable=self.var_ransac, command=self._on_parameter_change,
+            style='Thick.Horizontal.TScale', length=300
         )
-        ransac_scale.pack(fill=tk.X, pady=(0, 2))
+        ransac_scale.pack(fill=tk.X, pady=(0, 5))
         
         self.ransac_value_label = ttk.Label(
             param_group, 
@@ -202,9 +209,10 @@ class StreamingIntegratedGUI:
         
         eps_scale = ttk.Scale(
             param_group, from_=0.0001, to=0.05, orient="horizontal",
-            variable=self.var_eps, command=self._on_parameter_change
+            variable=self.var_eps, command=self._on_parameter_change,
+            style='Thick.Horizontal.TScale', length=300
         )
-        eps_scale.pack(fill=tk.X, pady=(0, 2))
+        eps_scale.pack(fill=tk.X, pady=(0, 5))
         
         self.eps_value_label = ttk.Label(
             param_group,
@@ -226,9 +234,10 @@ class StreamingIntegratedGUI:
         
         minpts_scale = ttk.Scale(
             param_group, from_=1, to=10, orient="horizontal",
-            variable=self.var_minpts, command=self._on_parameter_change
+            variable=self.var_minpts, command=self._on_parameter_change,
+            style='Thick.Horizontal.TScale', length=300
         )
-        minpts_scale.pack(fill=tk.X, pady=(0, 2))
+        minpts_scale.pack(fill=tk.X, pady=(0, 5))
         
         self.min_points_value_label = ttk.Label(
             param_group,
@@ -298,14 +307,22 @@ class StreamingIntegratedGUI:
         self.status_bar.pack(side=tk.BOTTOM, fill=tk.X)
     
     def _toggle_pause(self):
-        """Toggle pause/resume."""
+        """Toggle pause state and control producer via pause_event."""
         self.paused = not self.paused
+        
+        # Update pause_event to control producer
+        if self.pause_event:
+            if self.paused:
+                self.pause_event.set()  # Signal producer to pause
+            else:
+                self.pause_event.clear()  # Signal producer to resume
+        
         if self.paused:
-            self.pause_button.config(text="▶ Resume")
-            self.status_bar.config(text="Status: PAUSED | Press Resume to continue")
+            self.pause_button.config(text="Resume")
+            self.status_bar.config(text="Status: PAUSED (Producer & Consumer) | Press Resume to continue")
         else:
-            self.pause_button.config(text="⏸ Pause")
-            self.status_bar.config(text="Status: Running | Processing frames...")
+            self.pause_button.config(text="Pause")
+            self.status_bar.config(text="Status: RUNNING")
     
     def _update_visualization(self, render_dict):
         """Update the matplotlib figure with new frame data."""
@@ -325,8 +342,8 @@ class StreamingIntegratedGUI:
                     render_dict['ground_points'][:, 2],
                     c=render_dict['ground_colors'],
                     marker='.',
-                    s=1,
-                    alpha=0.3,
+                    s=5,
+                    alpha=0.5,
                     label='Ground'
                 )
             
@@ -338,7 +355,7 @@ class StreamingIntegratedGUI:
                     render_dict['noise_points'][:, 2],
                     c=render_dict['noise_colors'],
                     marker='.',
-                    s=2,
+                    s=8,
                     alpha=0.6,
                     label='Noise'
                 )
@@ -533,7 +550,7 @@ Rocks: {summary['num_rock_hazards']}"""
         self.root.mainloop()
 
 
-def launch_streaming_gui(render_queue, config, initial_render_dict=None):
+def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_event=None):
     """
     Launch streaming integrated GUI.
     
@@ -541,8 +558,9 @@ def launch_streaming_gui(render_queue, config, initial_render_dict=None):
         render_queue: Queue containing processed render_dict results
         config: Current configuration dictionary
         initial_render_dict: Optional initial frame to display
+        pause_event: Optional threading.Event to control producer pause state
     """
-    gui = StreamingIntegratedGUI(render_queue, config, initial_render_dict)
+    gui = StreamingIntegratedGUI(render_queue, config, initial_render_dict, pause_event)
     gui.run()
 
 

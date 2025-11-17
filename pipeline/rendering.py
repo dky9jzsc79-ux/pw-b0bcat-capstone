@@ -26,7 +26,7 @@ def generate_render_dict(ground_PC, noise_PC, bounding_box_list, hazard_summary,
     Returns:
         dict: render_dict with keys:
             - 'ground_points': Nx3 NumPy array (x, y, z)
-            - 'ground_colors': Nx3 NumPy array (r, g, b) - green
+            - 'ground_colors': Nx3 NumPy array (r, g, b) - blue
             - 'noise_points': Nx3 NumPy array (x, y, z)
             - 'noise_colors': Nx3 NumPy array (r, g, b) - grey
             - 'bounding_boxes': List of dicts with min/max bounds, center, extent, color
@@ -41,11 +41,11 @@ def generate_render_dict(ground_PC, noise_PC, bounding_box_list, hazard_summary,
     
     # 1. Ground plane - convert to numpy arrays with RGB colors
     ground_points = np.asarray(ground_PC.points)
-    ground_colors = np.tile([0.2, 0.8, 0.2], (len(ground_points), 1))  # Green
+    ground_colors = np.tile([0.2, 0.4, 0.8], (len(ground_points), 1))  # Blue
     render_dict['ground_points'] = ground_points  # Nx3 array (x, y, z)
     render_dict['ground_colors'] = ground_colors  # Nx3 array (r, g, b)
     if verbose:
-        print(f"  ✓ Ground plane: {len(ground_points)} points (green)")
+        print(f"  ✓ Ground plane: {len(ground_points)} points (blue)")
     
     # 2. Noise points - convert to numpy arrays with RGB colors
     noise_points = np.asarray(noise_PC.points)

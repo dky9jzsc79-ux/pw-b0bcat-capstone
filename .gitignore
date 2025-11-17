@@ -27,3 +27,6 @@ GEMINI.md
 
 # hide mac os finder attributes
 .DS_Store
+
+# User-specific parameters
+Parameters.json

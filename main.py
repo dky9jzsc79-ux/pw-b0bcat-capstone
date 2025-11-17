@@ -151,10 +151,11 @@ def run_continuous_mode_with_gui(
     print(f"  - Real-time GUI: Enabled")
     print("="*60)
     
-    # Initialize queues
+    # Initialize queues and events
     data_queue = Queue(maxsize=10)
     render_queue = Queue(maxsize=50)  # Larger for GUI display
     stop_event = threading.Event()
+    pause_event = threading.Event()  # Controls producer pause state
     
     # Load initial configuration
     config = load_config()
@@ -165,11 +166,11 @@ def run_continuous_mode_with_gui(
     initial_render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
     render_queue.put(initial_render_dict)
     
-    # Start producer thread
+    # Start producer thread with pause_event
     producer = FrameProducer(pcd_path, frame_rate=frame_rate, add_noise=False)
     producer_thread = threading.Thread(
         target=producer.run_threaded,
-        args=(data_queue, max_frames, stop_event),
+        args=(data_queue, max_frames, stop_event, pause_event),
         name="FrameProducer",
         daemon=True
     )
@@ -248,7 +249,7 @@ def run_continuous_mode_with_gui(
     print("Close GUI window to stop streaming\n")
     
     try:
-        launch_streaming_gui(render_queue, config, initial_render_dict)
+        launch_streaming_gui(render_queue, config, initial_render_dict, pause_event)
     except KeyboardInterrupt:
         print("\nShutdown requested...")
     finally:

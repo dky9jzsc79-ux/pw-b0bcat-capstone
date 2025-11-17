@@ -152,7 +152,8 @@ class FrameProducer:
         self, 
         data_queue: Queue,
         max_frames: Optional[int] = None,
-        stop_event = None
+        stop_event = None,
+        pause_event = None
     ):
         """
         Run producer in threaded mode, pushing frames to a queue.
@@ -166,6 +167,7 @@ class FrameProducer:
             data_queue: Queue to push generated frames
             max_frames: Maximum frames to produce (None = infinite)
             stop_event: Optional threading.Event to signal stop
+            pause_event: Optional threading.Event to signal pause (when set, producer pauses)
         """
         self.running = True
         self.start_time = time.time()
@@ -178,6 +180,11 @@ class FrameProducer:
                 # Check stop event
                 if stop_event and stop_event.is_set():
                     break
+                
+                # Check pause event - sleep briefly and continue if paused
+                if pause_event and pause_event.is_set():
+                    time.sleep(0.1)
+                    continue
                 
                 frame_start = time.time()
                 

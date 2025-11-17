@@ -25,8 +25,8 @@
             "comment": "auto_scale=true fits to data (test mode), false uses fixed ranges (operational mode)"
         },
         "point_sizes": {
-            "ground": 3,
-            "noise": 4,
+            "ground": 5,
+            "noise": 8,
             "comment": "Point sizes in pixels for scatter plot"
         },
         "line_widths": {
@@ -41,14 +41,14 @@
             "bbox_labels": 10
         },
         "colors": {
-            "ground": [0.0, 0.8, 0.0],
+            "ground": [0.2, 0.4, 0.8],
             "noise": [0.5, 0.5, 0.5],
             "rock": [1.0, 0.0, 0.0],
             "crater": [1.0, 0.5, 0.0],
-            "plane_surface": [0.0, 1.0, 0.0]
+            "plane_surface": [0.2, 0.4, 0.8]
         },
         "alpha_values": {
-            "ground": 0.3,
+            "ground": 0.5,
             "noise": 0.6,
             "grid": 0.3,
             "plane_surface": 0.15
