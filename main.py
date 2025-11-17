@@ -8,6 +8,7 @@ Phase 3: Threading, parallel execution, and continuous streaming mode.
 """
 
 import argparse
+import sys
 import time
 import open3d as o3d
 from pathlib import Path
@@ -20,22 +21,15 @@ from pipeline.classification import classify_hazards
 from pipeline.rendering import generate_render_dict
 
 
-def process_frame(pcd_frame, config, parallel=True):
+def process_frame(pcd_frame, config, parallel=True, verbose=True):
     """
-    Execute pipeline for one PointCloud frame.
-    
-    Pipeline stages:
-        1 & 2: Ground plane segmentation + pre-cluster filtering
-        3: Positive hazard detection (DBSCAN clustering) - Parallel with Stage 4
-        4: Negative hazard detection (hybrid depth map) - Parallel with Stage 3
-        5: Hazard classification (slope, rocks, craters)
-        6: Render dictionary generation
+    Execute the complete hazard detection pipeline on a single frame.
     
     Args:
-        pcd_frame: Open3D PointCloud object containing the frame to process
-        config: Configuration dictionary from load_config()
-        parallel: If True, execute Stages 3 & 4 in parallel threads (Phase 3).
-                  If False, execute sequentially (Phase 1 behavior).
+        pcd_frame: Open3D PointCloud to process
+        config: Configuration dictionary
+        parallel: Use parallel execution for Stages 3 & 4 (default: True)
+        verbose: Print detailed pipeline output (default: True)
     
     Returns:
         dict: render_dict with all visualization data and hazard metadata
@@ -45,13 +39,16 @@ def process_frame(pcd_frame, config, parallel=True):
     """
     import threading
     import queue
+    import sys
+    import os
     
-    print("\n" + "="*60)
-    print(f"STARTING PIPELINE EXECUTION {'(Parallel Mode)' if parallel else '(Sequential Mode)'}")
-    print("="*60)
+    if verbose:
+        print("\n" + "="*60)
+        print(f"STARTING PIPELINE EXECUTION {'(Parallel Mode)' if parallel else '(Sequential Mode)'}")
+        print("="*60)
     
-    # Stage 1 & 2: Ground plane segmentation and pre-cluster filtering
-    ground_PC, positive_PC, negative_PC, plane_eq = segment_and_filter(pcd_frame, config)
+    # Stage 1 & 2: Ground plane segmentation and filtering
+    ground_PC, positive_PC, negative_PC, plane_eq, reliability_warning = segment_and_filter(pcd_frame, config, verbose=verbose)
     
     if parallel:
         # Phase 3: Parallel execution of Stages 3 & 4
@@ -60,7 +57,7 @@ def process_frame(pcd_frame, config, parallel=True):
         def worker_stage3():
             """Worker thread for Stage 3: Positive hazard detection"""
             try:
-                cluster_list, noise_PC = detect_positive_hazards(positive_PC, config)
+                cluster_list, noise_PC = detect_positive_hazards(positive_PC, config, verbose=verbose)
                 results_queue.put(('stage3', cluster_list, noise_PC, None))
             except Exception as e:
                 results_queue.put(('stage3', None, None, e))
@@ -68,7 +65,7 @@ def process_frame(pcd_frame, config, parallel=True):
         def worker_stage4():
             """Worker thread for Stage 4: Negative hazard detection"""
             try:
-                depth_map, grid_meta = detect_negative_hazards(ground_PC, negative_PC, plane_eq, config)
+                depth_map, grid_meta = detect_negative_hazards(ground_PC, negative_PC, plane_eq, config, verbose=verbose)
                 results_queue.put(('stage4', depth_map, grid_meta, None))
             except Exception as e:
                 results_queue.put(('stage4', None, None, e))
@@ -99,20 +96,21 @@ def process_frame(pcd_frame, config, parallel=True):
     else:
         # Phase 1: Sequential execution (backward compatible)
         # Stage 3: Positive hazard detection (DBSCAN clustering)
-        cluster_list, noise_PC = detect_positive_hazards(positive_PC, config)
+        cluster_list, noise_PC = detect_positive_hazards(positive_PC, config, verbose=verbose)
         
         # Stage 4: Negative hazard detection (hybrid depth map)
-        depth_map, grid_meta = detect_negative_hazards(ground_PC, negative_PC, plane_eq, config)
+        depth_map, grid_meta = detect_negative_hazards(ground_PC, negative_PC, plane_eq, config, verbose=verbose)
     
     # Stage 5: Hazard classification
-    bbox_list, hazard_summary = classify_hazards(cluster_list, depth_map, plane_eq, grid_meta, config)
+    bbox_list, hazard_summary = classify_hazards(cluster_list, depth_map, plane_eq, grid_meta, config, verbose=verbose)
     
-    # Stage 6: Render dictionary generation
-    render_dict = generate_render_dict(ground_PC, noise_PC, bbox_list, hazard_summary, plane_eq)
+    # Stage 6: Prepare render dictionary for visualization
+    render_dict = generate_render_dict(ground_PC, noise_PC, bbox_list, hazard_summary, plane_eq, reliability_warning, verbose=verbose)
     
-    print("\n" + "="*60)
-    print("PIPELINE EXECUTION COMPLETE")
-    print("="*60)
+    if verbose:
+        print("\n" + "="*60)
+        print("PIPELINE EXECUTION COMPLETE")
+        print("="*60)
     
     return render_dict
 
@@ -120,7 +118,7 @@ def process_frame(pcd_frame, config, parallel=True):
 def run_continuous_mode_with_gui(
     pcd_path,
     frame_rate=4.0,
-    max_frames=100,
+    max_frames=None,
     parallel=True,
     config_reload_interval=5.0
 ):
@@ -130,7 +128,7 @@ def run_continuous_mode_with_gui(
     Args:
         pcd_path: Path to reference point cloud file
         frame_rate: Target frame rate (Hz)
-        max_frames: Maximum frames to process
+        max_frames: Maximum frames to process (None for infinite)
         parallel: Use parallel execution for Stages 3 & 4
         config_reload_interval: Seconds between config reloads
     """
@@ -145,7 +143,10 @@ def run_continuous_mode_with_gui(
     print("="*60)
     print(f"Configuration:")
     print(f"  - Frame rate: {frame_rate} Hz")
-    print(f"  - Max frames: {max_frames}")
+    if max_frames is None or max_frames == 0:
+        print(f"  - Max frames: INFINITE (continuous until stopped)")
+    else:
+        print(f"  - Max frames: {max_frames}")
     print(f"  - Parallel execution: {parallel}")
     print(f"  - Real-time GUI: Enabled")
     print("="*60)
@@ -161,7 +162,7 @@ def run_continuous_mode_with_gui(
     # Process first frame for initial display
     print("\nProcessing initial frame for GUI...")
     pcd_frame = o3d.io.read_point_cloud(str(pcd_path))
-    initial_render_dict = process_frame(pcd_frame, config, parallel=parallel)
+    initial_render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
     render_queue.put(initial_render_dict)
     
     # Start producer thread
@@ -180,9 +181,14 @@ def run_continuous_mode_with_gui(
         frames_processed = 0
         last_config_reload = time.time()
         local_config = config.copy()
+        infinite_mode = max_frames is None or max_frames == 0
         
         try:
-            while frames_processed < max_frames and not stop_event.is_set():
+            while not stop_event.is_set():
+                # Check frame limit (if not infinite)
+                if not infinite_mode and frames_processed >= max_frames:
+                    break
+                
                 try:
                     # Reload config periodically
                     if time.time() - last_config_reload > config_reload_interval:
@@ -192,24 +198,32 @@ def run_continuous_mode_with_gui(
                     # Get frame
                     pcd_frame = data_queue.get(timeout=1.0)
                     
-                    # Process
-                    render_dict = process_frame(pcd_frame, local_config, parallel=parallel)
-                    
-                    # Push to render queue (non-blocking)
+                    # Process frame - catch pipeline errors gracefully
                     try:
-                        render_queue.put(render_dict, block=False)
-                    except:
-                        # Queue full, discard oldest
+                        render_dict = process_frame(pcd_frame, local_config, parallel=parallel, verbose=False)
+                        
+                        # Push to render queue (non-blocking)
                         try:
-                            render_queue.get(block=False)
                             render_queue.put(render_dict, block=False)
                         except:
-                            pass
-                    
-                    frames_processed += 1
+                            # Queue full, discard oldest
+                            try:
+                                render_queue.get(block=False)
+                                render_queue.put(render_dict, block=False)
+                            except:
+                                pass
+                        
+                        frames_processed += 1
+                        
+                    except Exception as frame_error:
+                        # Log frame processing error but continue in infinite mode
+                        print(f"[Consumer] Frame processing error (skipping frame): {frame_error}")
+                        if not infinite_mode:
+                            raise  # Re-raise in non-infinite mode
+                        # In infinite mode, just skip this frame and continue
                     
                 except Empty:
-                    if not producer_thread.is_alive():
+                    if not infinite_mode and not producer_thread.is_alive():
                         break
                     continue
                     
@@ -217,7 +231,10 @@ def run_continuous_mode_with_gui(
             print(f"Consumer error: {e}")
         finally:
             stop_event.set()
-            print(f"\nConsumer stopped after {frames_processed} frames")
+            if infinite_mode:
+                print(f"\nConsumer stopped after {frames_processed} frames (infinite mode)")
+            else:
+                print(f"\nConsumer stopped after {frames_processed} frames")
     
     consumer_thread = threading.Thread(
         target=consumer_worker,
@@ -246,7 +263,7 @@ def run_continuous_mode_with_gui(
 def run_continuous_mode(
     pcd_path,
     frame_rate=4.0,
-    max_frames=100,
+    max_frames=None,
     parallel=True,
     config_reload_interval=5.0
 ):
@@ -256,7 +273,7 @@ def run_continuous_mode(
     Args:
         pcd_path: Path to reference point cloud file
         frame_rate: Target frame rate (Hz)
-        max_frames: Maximum frames to process (None = infinite)
+        max_frames: Maximum frames to process (None for infinite)
         parallel: Use parallel execution for Stages 3 & 4
         config_reload_interval: Seconds between config reloads
     """
@@ -286,9 +303,11 @@ def run_continuous_mode(
     
     # Start producer thread
     producer = FrameProducer(pcd_path, frame_rate=frame_rate, add_noise=False)
+    # Use very high limit for infinite mode
+    producer_max_frames = 999999999 if max_frames is None else max_frames
     producer_thread = threading.Thread(
         target=producer.run_threaded,
-        args=(data_queue, max_frames, stop_event),
+        args=(data_queue, producer_max_frames, stop_event),
         name="FrameProducer",
         daemon=True
     )
@@ -297,12 +316,16 @@ def run_continuous_mode(
     # Consumer loop - process frames from queue
     frames_processed = 0
     start_time = time.time()
+    infinite_mode = max_frames is None
     
     try:
         print("\n[Consumer] Started - waiting for frames...")
         print("Press Ctrl+C to stop\n")
         
-        while frames_processed < max_frames if max_frames else True:
+        while not stop_event.is_set():
+            # Check frame limit (if not infinite)
+            if not infinite_mode and frames_processed >= max_frames:
+                break
             try:
                 # Check if config needs reload
                 if time.time() - last_config_reload > config_reload_interval:
@@ -313,33 +336,44 @@ def run_continuous_mode(
                 # Get frame from queue (with timeout to allow config reload)
                 pcd_frame = data_queue.get(timeout=1.0)
                 
-                # Process frame
+                # Process frame - catch pipeline errors gracefully
                 frame_start = time.time()
-                render_dict = process_frame(pcd_frame, config, parallel=parallel)
-                frame_duration = time.time() - frame_start
-                
-                # Push result to render queue (non-blocking - discard if full)
                 try:
-                    render_queue.put(render_dict, block=False)
-                except:
-                    # Queue full, discard oldest result
+                    render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
+                    frame_duration = time.time() - frame_start
+                    
+                    # Push result to render queue (non-blocking - discard if full)
                     try:
-                        render_queue.get(block=False)
                         render_queue.put(render_dict, block=False)
                     except:
-                        pass  # Queue operations failed, continue
-                
-                frames_processed += 1
-                
-                # Log progress
-                elapsed = time.time() - start_time
-                actual_rate = frames_processed / elapsed
-                print(f"[Consumer] Frame {frames_processed} processed in {frame_duration:.3f}s "
-                      f"| Avg rate: {actual_rate:.2f} Hz | Queue: {data_queue.qsize()}")
+                        # Queue full, discard oldest result
+                        try:
+                            render_queue.get(block=False)
+                            render_queue.put(render_dict, block=False)
+                        except:
+                            pass  # Queue operations failed, continue
+                    
+                    frames_processed += 1
+                    
+                    # Log progress - compact single-line output that overwrites
+                    elapsed = time.time() - start_time
+                    actual_rate = frames_processed / elapsed
+                    hazards = render_dict['hazard_summary']['total_hazards']
+                    warning = "⚠" if render_dict.get('reliability_warning', False) else " "
+                    status = f"\r[Frame {frames_processed:4d}] {frame_duration:.3f}s | {actual_rate:.2f} Hz | Hazards: {hazards} {warning} | Queue: {data_queue.qsize()}  "
+                    sys.stdout.write(status)
+                    sys.stdout.flush()
+                    
+                except Exception as frame_error:
+                    # Log frame processing error but continue in infinite mode
+                    print(f"[Consumer] Frame processing error (skipping frame): {frame_error}")
+                    if not infinite_mode:
+                        raise  # Re-raise in non-infinite mode
+                    # In infinite mode, just skip this frame and continue
                 
             except Empty:
-                # Queue empty, check if producer finished
-                if not producer_thread.is_alive():
+                # Queue empty, check if producer finished (but only in non-infinite mode)
+                if not infinite_mode and not producer_thread.is_alive():
                     print("[Consumer] Producer finished, no more frames")
                     break
                 continue
@@ -397,9 +431,11 @@ Examples:
   python main.py --continuous --frames 100    # Process 100 frames at 4Hz (console)
   python main.py --continuous --rate 10       # Process at 10Hz (stress test)
   
-  # Streaming with real-time GUI (Phase 3.5) - NEW!
-  python main.py --continuous-gui --frames 50 --rate 4.0   # Live visualization
-  python main.py --continuous-gui --rate 10.0              # High-speed with GUI
+  # Streaming with real-time GUI (Phase 3.5) - Infinite Mode!
+  python main.py --continuous-gui --infinite --rate 4.0    # Run forever with live visualization
+  python main.py --continuous-gui --frames 0 --rate 4.0    # Alternative: --frames 0 = infinite
+  python main.py --continuous-gui --frames 50 --rate 4.0   # Limited run with live visualization
+  python main.py --continuous-gui --infinite --rate 10.0   # High-speed infinite mode
         """
     )
     parser.add_argument(
@@ -431,7 +467,12 @@ Examples:
         '--frames',
         type=int,
         default=100,
-        help='Maximum frames to process in continuous mode (default: 100)'
+        help='Maximum frames to process in continuous mode (default: 100, 0=infinite)'
+    )
+    parser.add_argument(
+        '--infinite',
+        action='store_true',
+        help='Run continuous mode infinitely until stopped (same as --frames 0)'
     )
     parser.add_argument(
         '--rate',
@@ -463,10 +504,13 @@ Examples:
     # PHASE 3.5: Continuous streaming mode with real-time GUI
     if args.continuous_gui:
         try:
+            # Determine max_frames (None for infinite)
+            max_frames = None if (args.infinite or args.frames == 0) else args.frames
+            
             run_continuous_mode_with_gui(
                 pcd_path=test_data_path,
                 frame_rate=args.rate,
-                max_frames=args.frames,
+                max_frames=max_frames,
                 parallel=not args.sequential,
                 config_reload_interval=5.0
             )
@@ -483,10 +527,13 @@ Examples:
     # PHASE 3: Continuous streaming mode (console only)
     if args.continuous:
         try:
+            # Determine max_frames (None for infinite)
+            max_frames = None if (args.infinite or args.frames == 0) else args.frames
+            
             run_continuous_mode(
                 pcd_path=test_data_path,
                 frame_rate=args.rate,
-                max_frames=args.frames,
+                max_frames=max_frames,
                 parallel=not args.sequential,
                 config_reload_interval=5.0
             )

@@ -7,7 +7,7 @@ Stage 5 of the PointCloud processing pipeline.
 import numpy as np
 
 
-def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, grid_metadata, config):
+def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, grid_metadata, config, verbose=True):
     """
     Execute Stage 5: Hazard Classification.
     
@@ -20,6 +20,7 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
         plane_equation: NumPy array [a, b, c, d] of ground plane equation
         grid_metadata: dict with grid dimensions and voxel parameters from Stage 4
         config: Configuration dictionary with 'thresholds' section
+        verbose: If True, print detailed progress information
     
     Returns:
         tuple: (bounding_box_list, hazard_summary)
@@ -28,7 +29,8 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
                             'crater_detected', 'num_rock_hazards', 'total_hazards'
     """
     
-    print(f"\nStage 5: Hazard Classification")
+    if verbose:
+        print(f"\nStage 5: Hazard Classification")
     
     # Unpack grid metadata
     grid_x_size = grid_metadata['grid_x_size']
@@ -49,10 +51,11 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
     slope_threshold = config['thresholds']['slope_degrees']
     slope_hazard = slope_angle_deg > slope_threshold
     
-    print(f"  Slope Analysis:")
-    print(f"    Ground plane normal: [{a:.4f}, {b:.4f}, {c:.4f}]")
-    print(f"    Slope angle: {slope_angle_deg:.2f}°")
-    print(f"    Slope hazard (>{slope_threshold}°): {slope_hazard}")
+    if verbose:
+        print(f"  Slope Analysis:")
+        print(f"    Ground plane normal: [{a:.4f}, {b:.4f}, {c:.4f}]")
+        print(f"    Slope angle: {slope_angle_deg:.2f}°")
+        print(f"    Slope hazard (>{slope_threshold}°): {slope_hazard}")
     
     # ========== Crater Detection ==========
     
@@ -60,14 +63,15 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
     crater_detected = np.any(depth_map_array > crater_threshold_m)
     max_crater_depth = np.max(depth_map_array)
     
-    print(f"  Crater Detection:")
-    print(f"    Depth threshold: {crater_threshold_m}m")
-    print(f"    Max depth found: {max_crater_depth:.3f}m")
-    print(f"    Crater hazard detected: {crater_detected}")
-    
-    if crater_detected:
-        crater_cells = np.sum(depth_map_array > crater_threshold_m)
-        print(f"    Hazardous cells: {crater_cells} exceeding threshold")
+    if verbose:
+        print(f"  Crater Detection:")
+        print(f"    Depth threshold: {crater_threshold_m}m")
+        print(f"    Max depth found: {max_crater_depth:.3f}m")
+        print(f"    Crater hazard detected: {crater_detected}")
+        
+        if crater_detected:
+            crater_cells = np.sum(depth_map_array > crater_threshold_m)
+            print(f"    Hazardous cells: {crater_cells} exceeding threshold")
     
     # ========== Rock Detection ==========
     
@@ -91,13 +95,14 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
                 'volume': np.prod(extent)
             })
     
-    print(f"  Rock Detection:")
-    print(f"    Total clusters analyzed: {len(positive_cluster_list)}")
-    print(f"    Rock hazards detected: {len(rock_clusters)}")
-    
-    for rock in rock_clusters:
-        ext = rock['extent']
-        print(f"      Cluster {rock['index']}: {ext[0]:.2f}×{ext[1]:.2f}×{ext[2]:.2f}m (Volume: {rock['volume']:.4f}m³)")
+    if verbose:
+        print(f"  Rock Detection:")
+        print(f"    Total clusters analyzed: {len(positive_cluster_list)}")
+        print(f"    Rock hazards detected: {len(rock_clusters)}")
+        
+        for rock in rock_clusters:
+            ext = rock['extent']
+            print(f"      Cluster {rock['index']}: {ext[0]:.2f}×{ext[1]:.2f}×{ext[2]:.2f}m (Volume: {rock['volume']:.4f}m³)")
     
     # ========== Generate Bounding Box List ==========
     
@@ -161,9 +166,10 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
         'total_hazards': hazard_count
     }
     
-    print(f"  ✓ Stage 5 complete: {hazard_count} total hazards classified")
-    print(f"    - Slope hazards: {int(slope_hazard)}")
-    print(f"    - Crater hazards: {int(crater_detected)}")
-    print(f"    - Rock hazards: {len(rock_clusters)}")
+    if verbose:
+        print(f"  ✓ Stage 5 complete: {hazard_count} total hazards classified")
+        print(f"    - Slope hazards: {int(slope_hazard)}")
+        print(f"    - Crater hazards: {int(crater_detected)}")
+        print(f"    - Rock hazards: {len(rock_clusters)}")
     
     return bounding_box_list, hazard_summary

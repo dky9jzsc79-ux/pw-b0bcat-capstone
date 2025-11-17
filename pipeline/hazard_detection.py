@@ -9,7 +9,7 @@ import open3d as o3d
 from scipy.ndimage import grey_dilation, distance_transform_edt
 
 
-def detect_positive_hazards(positive_points_PC, config):
+def detect_positive_hazards(positive_points_PC, config, verbose=True):
     """
     Execute Stage 3: Positive Hazard Detection (DBSCAN clustering).
     
@@ -18,6 +18,7 @@ def detect_positive_hazards(positive_points_PC, config):
     Args:
         positive_points_PC: Open3D PointCloud of points above ground plane
         config: Configuration dictionary with 'dbscan' section
+        verbose: If True, print detailed progress information
     
     Returns:
         tuple: (positive_cluster_list, noise_PC)
@@ -25,14 +26,16 @@ def detect_positive_hazards(positive_points_PC, config):
             - noise_PC: Open3D PointCloud of noise points (label -1)
     """
     
-    print(f"\nStage 3: Positive Hazard Detection")
+    if verbose:
+        print(f"\nStage 3: Positive Hazard Detection")
     
     # Extract DBSCAN parameters from config
     eps = config['dbscan']['eps']
     min_points = config['dbscan']['min_points']
     
-    print(f"  DBSCAN parameters: eps={eps}, min_points={min_points}")
-    print(f"  Positive points to cluster: {len(positive_points_PC.points)}")
+    if verbose:
+        print(f"  DBSCAN parameters: eps={eps}, min_points={min_points}")
+        print(f"  Positive points to cluster: {len(positive_points_PC.points)}")
     
     # Run DBSCAN clustering on positive points
     labels_array = np.array(positive_points_PC.cluster_dbscan(
@@ -45,8 +48,9 @@ def detect_positive_hazards(positive_points_PC, config):
     num_clusters = len(set(labels_array)) - (1 if -1 in labels_array else 0)
     num_noise = np.sum(labels_array == -1)
     
-    print(f"  Number of clusters: {num_clusters}")
-    print(f"  Number of noise points: {num_noise}")
+    if verbose:
+        print(f"  Number of clusters: {num_clusters}")
+        print(f"  Number of noise points: {num_noise}")
     
     # Post-DBSCAN cluster grouping
     positive_cluster_list = []
@@ -60,20 +64,23 @@ def detect_positive_hazards(positive_points_PC, config):
             # Noise points
             if len(indices) > 0:
                 noise_PC = positive_points_PC.select_by_index(indices.tolist())
-                print(f"  Noise: {len(noise_PC.points)} points")
+                if verbose:
+                    print(f"  Noise: {len(noise_PC.points)} points")
         else:
             # Cluster points
             if len(indices) > 0:
                 cluster_pc = positive_points_PC.select_by_index(indices.tolist())
                 positive_cluster_list.append(cluster_pc)
-                print(f"  Cluster {label_id}: {len(cluster_pc.points)} points")
+                if verbose:
+                    print(f"  Cluster {label_id}: {len(cluster_pc.points)} points")
     
-    print(f"  ✓ Stage 3 complete: Found {num_clusters} cluster(s) with {num_noise} noise point(s)")
+    if verbose:
+        print(f"  ✓ Stage 3 complete: Found {num_clusters} cluster(s) with {num_noise} noise point(s)")
     
     return positive_cluster_list, noise_PC
 
 
-def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, config):
+def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, config, verbose=True):
     """
     Execute Stage 4: Negative Hazard Detection (Hybrid Depth Map).
     
@@ -85,6 +92,7 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
         negative_points_PC: Open3D PointCloud of points below ground plane
         plane_equation: NumPy array [a, b, c, d] of ground plane equation
         config: Configuration dictionary with 'thresholds' section
+        verbose: If True, print detailed progress information
     
     Returns:
         tuple: (depth_map_array, grid_metadata)
@@ -93,7 +101,8 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
                            'height_map_2d', 'voxel_size', 'crater_grid_x', 'crater_grid_y'
     """
     
-    print(f"\nStage 4: Negative Hazard Detection (Hybrid Depth Map)")
+    if verbose:
+        print(f"\nStage 4: Negative Hazard Detection (Hybrid Depth Map)")
     
     # Parameters from config
     voxel_size = config['thresholds']['voxel_size']
@@ -101,7 +110,8 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
     depth_threshold = config['thresholds']['depth_threshold']
     
     # 1) Height map from ground_PC only
-    print("  1. Quantizing ground points into height map grid...")
+    if verbose:
+        print("  1. Quantizing ground points into height map grid...")
     
     ground_points = np.asarray(ground_PC.points)
     assert ground_points.size > 0, "No ground points available"
@@ -132,10 +142,12 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
     height_map_2d[mask] = sum_map[mask] / count_map[mask]
     
     initial_holes = int(np.sum(~mask))
-    print(f"     Grid: {grid_x_size}x{grid_y_size} cells, ground covered: {int(np.sum(mask))}, NaN holes: {initial_holes}")
+    if verbose:
+        print(f"     Grid: {grid_x_size}x{grid_y_size} cells, ground covered: {int(np.sum(mask))}, NaN holes: {initial_holes}")
     
     # 2) Project negative_points_PC measurements
-    print("  2. Projecting partial negative measurements into height map...")
+    if verbose:
+        print("  2. Projecting partial negative measurements into height map...")
     neg_points = np.asarray(negative_points_PC.points)
     measurements_added = 0
     
@@ -155,15 +167,18 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
                 if z < height_map_2d[yi, xi]:
                     height_map_2d[yi, xi] = z
     
-    print(f"     Partial measurements added: {measurements_added}")
+    if verbose:
+        print(f"     Partial measurements added: {measurements_added}")
     
     # 3) Generate baseline map via grey_dilation
-    print("  3. Generating baseline map via grey_dilation...")
+    if verbose:
+        print("  3. Generating baseline map via grey_dilation...")
     
     window_size_vox = max(1, int(round(depth_window_m / voxel_size)))
     if window_size_vox % 2 == 0:
         window_size_vox += 1
-    print(f"     Dilation window: {depth_window_m:.2f} m = {window_size_vox} cells")
+    if verbose:
+        print(f"     Dilation window: {depth_window_m:.2f} m = {window_size_vox} cells")
     
     height_map_for_dilation = height_map_2d.copy()
     
@@ -179,20 +194,24 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
         else:
             expected_z = -(a * world_x_nan + b * world_y_nan + d) / c
         height_map_for_dilation[nan_mask_for_filling] = expected_z
-        print(f"     Filled {int(np.sum(nan_mask_for_filling))} NaN cells with plane estimates")
+        if verbose:
+            print(f"     Filled {int(np.sum(nan_mask_for_filling))} NaN cells with plane estimates")
     
     baseline_map_2d = grey_dilation(height_map_for_dilation, size=(window_size_vox, window_size_vox))
     
     # 4) Initial depth map
-    print("  4. Computing initial depth map...")
+    if verbose:
+        print("  4. Computing initial depth map...")
     
     depth_map_init = baseline_map_2d - height_map_2d
     nan_mask = np.isnan(depth_map_init)
     
-    print(f"     Unmeasured cells to infer: {int(np.sum(nan_mask))}")
+    if verbose:
+        print(f"     Unmeasured cells to infer: {int(np.sum(nan_mask))}")
     
     # 5) Infer depth for remaining NaN areas
-    print("  5. Inferring depths for unseen areas...")
+    if verbose:
+        print("  5. Inferring depths for unseen areas...")
     
     epsilon = 0.01
     inferred_depth_value = depth_threshold + epsilon
@@ -216,9 +235,10 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
     max_idx_flat = int(np.argmax(depth_map_2d))
     crater_grid_y, crater_grid_x = np.unravel_index(max_idx_flat, depth_map_2d.shape)
     
-    print(f"  ✓ Stage 4 complete: Hybrid depth map computed")
-    print(f"     Depth map size: {depth_map_2d.shape[1]} x {depth_map_2d.shape[0]} = {depth_map_2d.size}")
-    print(f"     Max depth: {np.max(depth_map_2d):.3f}m at grid (x={crater_grid_x}, y={crater_grid_y})")
+    if verbose:
+        print(f"  ✓ Stage 4 complete: Hybrid depth map computed")
+        print(f"     Depth map size: {depth_map_2d.shape[1]} x {depth_map_2d.shape[0]} = {depth_map_2d.size}")
+        print(f"     Max depth: {np.max(depth_map_2d):.3f}m at grid (x={crater_grid_x}, y={crater_grid_y})")
     
     # Package metadata for Stage 5
     grid_metadata = {

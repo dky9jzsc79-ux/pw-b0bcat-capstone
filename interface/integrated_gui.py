@@ -158,8 +158,8 @@ class IntegratedGUI:
         # Configure grid
         param_frame.columnconfigure(0, weight=1)
         
-        # ---- RANSAC Distance Threshold (cm)
-        ttk.Label(param_frame, text="RANSAC Distance (cm)", font=('TkDefaultFont', 10, 'bold')).grid(
+        # ---- Ground Plane (cm)
+        ttk.Label(param_frame, text="Ground Plane (cm)", font=('TkDefaultFont', 10, 'bold')).grid(
             row=0, column=0, sticky="w", pady=(0, 2)
         )
         
@@ -170,7 +170,7 @@ class IntegratedGUI:
         self.var_ransac = tk.DoubleVar(value=initial_ransac_cm)
         
         ransac_scale = ttk.Scale(
-            param_frame, from_=1.0, to=100.0, orient="horizontal",
+            param_frame, from_=0.01, to=5.0, orient="horizontal",
             variable=self.var_ransac, command=self._on_parameter_change
         )
         ransac_scale.grid(row=1, column=0, sticky="ew", pady=(0, 2))
@@ -178,8 +178,8 @@ class IntegratedGUI:
         self.lbl_ransac = ttk.Label(param_frame, text=f"{self.var_ransac.get():.1f} cm")
         self.lbl_ransac.grid(row=2, column=0, sticky="w", pady=(0, 10))
         
-        # ---- DBSCAN Epsilon (m)
-        ttk.Label(param_frame, text="DBSCAN ε (epsilon, m)", font=('TkDefaultFont', 10, 'bold')).grid(
+        # ---- Clustering Radius (m)
+        ttk.Label(param_frame, text="Clustering Radius (m)", font=('TkDefaultFont', 10, 'bold')).grid(
             row=3, column=0, sticky="w", pady=(0, 2)
         )
         
@@ -190,7 +190,7 @@ class IntegratedGUI:
         self.var_eps = tk.DoubleVar(value=initial_eps)
         
         eps_scale = ttk.Scale(
-            param_frame, from_=0.05, to=2.0, orient="horizontal",
+            param_frame, from_=0.0001, to=0.05, orient="horizontal",
             variable=self.var_eps, command=self._on_parameter_change
         )
         eps_scale.grid(row=4, column=0, sticky="ew", pady=(0, 2))
@@ -198,8 +198,8 @@ class IntegratedGUI:
         self.lbl_eps = ttk.Label(param_frame, text=f"{self.var_eps.get():.2f} m")
         self.lbl_eps.grid(row=5, column=0, sticky="w", pady=(0, 10))
         
-        # ---- DBSCAN Min Points
-        ttk.Label(param_frame, text="DBSCAN Min Points", font=('TkDefaultFont', 10, 'bold')).grid(
+        # ---- Clustering Min Points
+        ttk.Label(param_frame, text="Clustering Min Points (pts)", font=('TkDefaultFont', 10, 'bold')).grid(
             row=6, column=0, sticky="w", pady=(0, 2)
         )
         
@@ -210,7 +210,7 @@ class IntegratedGUI:
         self.var_minpts = tk.IntVar(value=initial_minpts)
         
         minpts_scale = ttk.Scale(
-            param_frame, from_=1, to=20, orient="horizontal",
+            param_frame, from_=1, to=10, orient="horizontal",
             variable=self.var_minpts, command=self._on_parameter_change
         )
         minpts_scale.grid(row=7, column=0, sticky="ew", pady=(0, 2))

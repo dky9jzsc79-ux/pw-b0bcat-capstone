@@ -1,12 +1,12 @@
 {
   "ransac": {
-    "distance_threshold": 0.01,
+    "distance_threshold": 0.0001,
     "ransac_n": 3,
     "num_iterations": 1000
   },
   "dbscan": {
-    "eps": 0.05,
-    "min_points": 10
+    "eps": 0.027805214723926382,
+    "min_points": 3
   },
   "thresholds": {
     "inlier_ratio": 0.65,
@@ -84,5 +84,12 @@
       "comment": "Initial camera viewing angle in degrees"
     }
   },
-  "updated_unix_s": 1763324754.359895
+  "updated_unix_s": 1763343981.16752,
+  "interface": {
+    "dbscan": {
+      "epsilon_m": 0.027805214723926382,
+      "min_points": 3
+    },
+    "ransac_distance_threshold_cm": 0.01
+  }
 }

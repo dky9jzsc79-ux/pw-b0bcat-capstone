@@ -121,40 +121,40 @@ class SliderUI:
         main.grid(row=0, column=0, sticky="nsew")
         main.columnconfigure(0, weight=1)
 
-        # ---- RANSAC Distance Threshold (cm)
-        ttk.Label(main, text="RANSAC Distance Threshold (cm)").grid(row=0, column=0, sticky="w")
+        # ---- Ground Plane (cm)
+        ttk.Label(main, text="Ground Plane (cm)").grid(row=0, column=0, sticky="w")
         # Initialize from loaded config, converting meters to cm
         initial_ransac_cm = model.get("interface", {}).get("ransac_distance_threshold_cm", 
                                                             model["ransac"]["distance_threshold"] * 100.0)
         self.var_ransac = tk.DoubleVar(value=initial_ransac_cm)
         ransac = ttk.Scale(
-            main, from_=1.0, to=100.0, orient="horizontal",
+            main, from_=0.01, to=5.0, orient="horizontal",
             variable=self.var_ransac, command=self._on_change
         )
         ransac.grid(row=1, column=0, sticky="ew")
         self.lbl_ransac = ttk.Label(main, text=f"{self.var_ransac.get():.1f} cm")
         self.lbl_ransac.grid(row=2, column=0, sticky="w", pady=(0,8))
 
-        # ---- DBSCAN epsilon (m)
-        ttk.Label(main, text="DBSCAN ε (epsilon radius, m)").grid(row=3, column=0, sticky="w")
+        # ---- Clustering Radius (m)
+        ttk.Label(main, text="Clustering Radius (m)").grid(row=3, column=0, sticky="w")
         initial_eps = model.get("interface", {}).get("dbscan", {}).get("epsilon_m", 
                                                                         model["dbscan"]["eps"])
         self.var_eps = tk.DoubleVar(value=initial_eps)
         eps = ttk.Scale(
-            main, from_=0.05, to=2.0, orient="horizontal",
+            main, from_=0.0001, to=0.05, orient="horizontal",
             variable=self.var_eps, command=self._on_change
         )
         eps.grid(row=4, column=0, sticky="ew")
         self.lbl_eps = ttk.Label(main, text=f"{self.var_eps.get():.2f} m")
         self.lbl_eps.grid(row=5, column=0, sticky="w", pady=(0,8))
 
-        # ---- DBSCAN min points
-        ttk.Label(main, text="DBSCAN Min Points").grid(row=6, column=0, sticky="w")
+        # ---- Clustering Min Points
+        ttk.Label(main, text="Clustering Min Points (pts)").grid(row=6, column=0, sticky="w")
         initial_minpts = model.get("interface", {}).get("dbscan", {}).get("min_points", 
                                                                           model["dbscan"]["min_points"])
         self.var_minpts = tk.IntVar(value=initial_minpts)
         minpts = ttk.Scale(
-            main, from_=1, to=20, orient="horizontal",
+            main, from_=1, to=10, orient="horizontal",
             variable=self.var_minpts, command=self._on_change
         )
         minpts.grid(row=7, column=0, sticky="ew")

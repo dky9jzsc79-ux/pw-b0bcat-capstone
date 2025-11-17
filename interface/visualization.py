@@ -110,6 +110,14 @@ def create_visualization_figure(render_dict, config=None, figsize=(12, 10)):
     
     ax.set_title(title, fontsize=text_sizes['title'], fontweight='bold')
     
+    # Add warning overlay if ground plane is unreliable
+    if render_dict.get('reliability_warning', False):
+        warning_text = "⚠ WARNING: Ground Plane Unreliable"
+        ax.text2D(0.5, 0.95, warning_text, transform=ax.transAxes,
+                 fontsize=text_sizes['title'], fontweight='bold',
+                 color='red', ha='center', va='top',
+                 bbox=dict(boxstyle='round', facecolor='yellow', alpha=0.8, edgecolor='red', linewidth=2))
+    
     # Add legend
     ax.legend(loc='upper right', fontsize=text_sizes['legend'])
     

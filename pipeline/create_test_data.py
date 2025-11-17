@@ -5,7 +5,7 @@ import open3d as o3d
 Creates realistic test data for the spatial intelligence pipeline per PLAN.md.
 Features:
 - 500 total points with uneven ground (realistic terrain)
-- Two craters: one hazardous (>4cm deep), one not (<4cm deep)
+- Two craters: both hazardous (>4cm deep)
 - Two rocks clustered together
 - Majority of crater points removed (simulating radar shadow)
 """
@@ -68,12 +68,12 @@ ground_points = np.array(crater1_modified)
 crater1_points = np.array(crater1_points) if crater1_points else np.array([]).reshape(0, 3)
 
 # ============================================================================
-# CRATER 2: NON-HAZARDOUS (3cm deep, below depth_threshold of 4cm)
+# CRATER 2: HAZARDOUS (6cm deep, exceeds depth_threshold of 4cm)
 # ============================================================================
 
 crater2_center = np.array([0.7, 0.7])  # Upper-right quadrant
 crater2_radius = 0.10  # 10cm radius (20cm diameter)
-crater2_depth = 0.03   # 3cm deep (below 4cm threshold - should NOT trigger)
+crater2_depth = 0.06   # 6cm deep (exceeds 4cm threshold)
 
 # Remove most crater points (simulating radar shadow - keep only ~20%)
 crater2_modified = []
@@ -164,11 +164,11 @@ print(f"  Depth: {crater1_depth*100:.0f}cm (exceeds {4}cm threshold)")
 print(f"  Diameter: {crater1_radius*2*100:.0f}cm")
 print(f"  Points: ~20% captured (majority removed for radar shadow)")
 
-print(f"\nCrater 2 (NON-HAZARDOUS):")
+print(f"\nCrater 2 (HAZARDOUS):")
 print(f"  Location: ({crater2_center[0]:.2f}, {crater2_center[1]:.2f})")
-print(f"  Depth: {crater2_depth*100:.0f}cm (below {4}cm threshold)")
+print(f"  Depth: {crater2_depth*100:.0f}cm (exceeds {4}cm threshold)")
 print(f"  Diameter: {crater2_radius*2*100:.0f}cm")
-print(f"  Points: ~20% captured (majority removed for radar shadow)")
+print(f"  Points: ~20% captured (majority removed for radar shadow)")  
 
 print(f"\nRock Cluster:")
 print(f"  Location: ({rock_cluster_center[0]:.2f}, {rock_cluster_center[1]:.2f})")
@@ -179,6 +179,5 @@ print(f"  Spacing: Both within {0.05*100:.0f}cm (DBSCAN eps={0.05}m)")
 print(f"\nExpected Pipeline Behavior:")
 print(f"  RANSAC: Should find ground plane with >{0.75*100:.0f}% inlier ratio")
 print(f"  DBSCAN: Should detect 1 cluster (both rocks grouped together)")
-print(f"  Negative Hazard: Should flag Crater 1 only (>4cm threshold)")
-print(f"  Negative Hazard: Should NOT flag Crater 2 (<4cm threshold)")
+print(f"  Negative Hazard: Should flag both Crater 1 and Crater 2 (>4cm threshold)")
 print("="*70)

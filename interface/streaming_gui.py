@@ -18,7 +18,7 @@ from pathlib import Path
 
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 from interface.visualization import create_visualization_figure
-from interface.integrated_gui import atomic_write_json, CONFIG_PATH, DEFAULTS_PATH
+from interface.integrated_gui import atomic_write_json, write_config_debounced, CONFIG_PATH, DEFAULTS_PATH
 
 
 class StreamingIntegratedGUI:
@@ -112,6 +112,10 @@ class StreamingIntegratedGUI:
         self.frame_label = ttk.Label(control_group, text="Frames: 0", font=('Arial', 12, 'bold'))
         self.frame_label.pack(pady=5)
         
+        # Uptime display
+        self.uptime_label = ttk.Label(control_group, text="Uptime: 0s", font=('Arial', 10))
+        self.uptime_label.pack(pady=2)
+        
         # FPS display
         self.fps_label = ttk.Label(control_group, text="FPS: 0.00", font=('Arial', 12))
         self.fps_label.pack(pady=5)
@@ -141,52 +145,127 @@ class StreamingIntegratedGUI:
         # Instructions
         instructions = ttk.Label(
             control_group,
-            text="Pipeline processing in background\nClose to stop streaming",
+            text="Continuous streaming mode\nPause/Resume or Close window",
             font=('Arial', 9),
             foreground='gray'
         )
         instructions.pack(pady=10)
     
     def _create_parameter_panel(self):
-        """Create parameter sliders (read-only display in streaming mode)."""
+        """Create interactive parameter sliders with live updating."""
         param_group = ttk.LabelFrame(self.control_frame, text="Pipeline Parameters", padding=10)
         param_group.pack(fill=tk.X, padx=10, pady=10)
         
         # Info label
         info = ttk.Label(
             param_group,
-            text="Parameters are live-reloading\nevery 5 seconds from file",
+            text="Adjust parameters in real-time\nSaved to Parameters.json",
             font=('Arial', 9),
             foreground='blue'
         )
         info.pack(pady=5)
         
-        # RANSAC Distance
-        ttk.Label(param_group, text="RANSAC Distance:").pack(anchor=tk.W, pady=(10, 2))
+        # Ground Plane (cm)
+        ttk.Label(param_group, text="Ground Plane (cm)", font=('Arial', 9, 'bold')).pack(
+            anchor=tk.W, pady=(10, 2)
+        )
+        
+        initial_ransac_cm = self.config.get("interface", {}).get(
+            "ransac_distance_threshold_cm",
+            self.config["ransac"]["distance_threshold"] * 100.0
+        )
+        self.var_ransac = tk.DoubleVar(value=initial_ransac_cm)
+        
+        ransac_scale = ttk.Scale(
+            param_group, from_=0.01, to=5.0, orient="horizontal",
+            variable=self.var_ransac, command=self._on_parameter_change
+        )
+        ransac_scale.pack(fill=tk.X, pady=(0, 2))
+        
         self.ransac_value_label = ttk.Label(
             param_group, 
-            text=f"{self.config['ransac']['distance_threshold']*100:.1f} cm",
-            font=('Arial', 10, 'bold')
+            text=f"{self.var_ransac.get():.1f} cm",
+            font=('Arial', 10)
         )
         self.ransac_value_label.pack(anchor=tk.W)
         
-        # DBSCAN Epsilon
-        ttk.Label(param_group, text="DBSCAN Epsilon:").pack(anchor=tk.W, pady=(10, 2))
+        # Clustering Radius
+        ttk.Label(param_group, text="Clustering Radius (m)", font=('Arial', 9, 'bold')).pack(
+            anchor=tk.W, pady=(10, 2)
+        )
+        
+        initial_eps = self.config.get("interface", {}).get("dbscan", {}).get(
+            "epsilon_m",
+            self.config["dbscan"]["eps"]
+        )
+        self.var_eps = tk.DoubleVar(value=initial_eps)
+        
+        eps_scale = ttk.Scale(
+            param_group, from_=0.0001, to=0.05, orient="horizontal",
+            variable=self.var_eps, command=self._on_parameter_change
+        )
+        eps_scale.pack(fill=tk.X, pady=(0, 2))
+        
         self.eps_value_label = ttk.Label(
             param_group,
-            text=f"{self.config['dbscan']['eps']:.2f} m",
-            font=('Arial', 10, 'bold')
+            text=f"{self.var_eps.get():.2f} m",
+            font=('Arial', 10)
         )
         self.eps_value_label.pack(anchor=tk.W)
         
-        # DBSCAN Min Points
-        ttk.Label(param_group, text="DBSCAN Min Points:").pack(anchor=tk.W, pady=(10, 2))
+        # Clustering Min Points
+        ttk.Label(param_group, text="Clustering Min Points (pts)", font=('Arial', 9, 'bold')).pack(
+            anchor=tk.W, pady=(10, 2)
+        )
+        
+        initial_minpts = self.config.get("interface", {}).get("dbscan", {}).get(
+            "min_points",
+            self.config["dbscan"]["min_points"]
+        )
+        self.var_minpts = tk.IntVar(value=initial_minpts)
+        
+        minpts_scale = ttk.Scale(
+            param_group, from_=1, to=10, orient="horizontal",
+            variable=self.var_minpts, command=self._on_parameter_change
+        )
+        minpts_scale.pack(fill=tk.X, pady=(0, 2))
+        
         self.min_points_value_label = ttk.Label(
             param_group,
-            text=f"{self.config['dbscan']['min_points']} pts",
-            font=('Arial', 10, 'bold')
+            text=f"{self.var_minpts.get()} pts",
+            font=('Arial', 10)
         )
         self.min_points_value_label.pack(anchor=tk.W)
+    
+    def _on_parameter_change(self, *_):
+        """Handle parameter slider changes - write to config file."""
+        # Get current slider values
+        ransac_cm = float(self.var_ransac.get())
+        eps_m = float(self.var_eps.get())
+        min_pts = int(self.var_minpts.get())
+        
+        # Update interface section (UI state)
+        if "interface" not in self.config:
+            self.config["interface"] = {}
+        if "dbscan" not in self.config["interface"]:
+            self.config["interface"]["dbscan"] = {}
+        
+        self.config["interface"]["ransac_distance_threshold_cm"] = ransac_cm
+        self.config["interface"]["dbscan"]["epsilon_m"] = eps_m
+        self.config["interface"]["dbscan"]["min_points"] = min_pts
+        
+        # Update pipeline section (actual values pipeline reads)
+        self.config["ransac"]["distance_threshold"] = ransac_cm / 100.0  # Convert to meters
+        self.config["dbscan"]["eps"] = eps_m
+        self.config["dbscan"]["min_points"] = min_pts
+        
+        # Update display labels
+        self.ransac_value_label.config(text=f"{ransac_cm:.1f} cm")
+        self.eps_value_label.config(text=f"{eps_m:.2f} m")
+        self.min_points_value_label.config(text=f"{min_pts} pts")
+        
+        # Debounced write to disk
+        write_config_debounced(self.root, self.config)
     
     def _create_summary_panel(self):
         """Create hazard summary display."""
@@ -276,6 +355,15 @@ class StreamingIntegratedGUI:
             summary = render_dict['hazard_summary']
             title = f"Frame {self.frames_displayed} | Hazards: {summary['total_hazards']}"
             ax.set_title(title, fontsize=12, fontweight='bold')
+            
+            # Add warning overlay if ground plane is unreliable
+            if render_dict.get('reliability_warning', False):
+                warning_text = "⚠ WARNING: Ground Plane Unreliable"
+                ax.text2D(0.5, 0.95, warning_text, transform=ax.transAxes,
+                         fontsize=11, fontweight='bold',
+                         color='red', ha='center', va='top',
+                         bbox=dict(boxstyle='round', facecolor='yellow', alpha=0.8, 
+                                  edgecolor='red', linewidth=2))
             
             ax.legend()
             ax.grid(True, alpha=0.3)
@@ -414,7 +502,16 @@ Rocks: {summary['num_rock_hazards']}"""
                         text=f"Status: Running | Frame {self.frames_displayed} processed"
                     )
             
-            # Update queue size
+            # Update uptime and queue size
+            elapsed = time.time() - self.start_time
+            if elapsed < 60:
+                uptime_str = f"Uptime: {int(elapsed)}s"
+            elif elapsed < 3600:
+                uptime_str = f"Uptime: {int(elapsed/60)}m {int(elapsed%60)}s"
+            else:
+                uptime_str = f"Uptime: {int(elapsed/3600)}h {int((elapsed%3600)/60)}m"
+            self.uptime_label.config(text=uptime_str)
+            
             queue_size = self.render_queue.qsize()
             self.queue_label.config(text=f"Queue: {queue_size}")
             
