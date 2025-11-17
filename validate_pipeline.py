@@ -22,12 +22,12 @@ def validate_pipeline():
     with open('Parameters.json', 'r') as f:
         config = json.load(f)
     
-    pcd_frame = o3d.io.read_point_cloud('pipeline/golden_test_data.pcd')
+    pcd_frame = o3d.io.read_point_cloud('golden_test_data.pcd')
     print(f"\n✓ Loaded: {len(pcd_frame.points)} points")
     
     # Stage 1 & 2
     print("\n--- Testing Stages 1 & 2 ---")
-    ground_PC, positive_PC, negative_PC, plane_eq = ground_plane.segment_and_filter(pcd_frame, config)
+    ground_PC, positive_PC, negative_PC, plane_eq, reliability_warning = ground_plane.segment_and_filter(pcd_frame, config)
     
     print(f"Ground points: {len(ground_PC.points)}")
     print(f"Positive points: {len(positive_PC.points)}")
