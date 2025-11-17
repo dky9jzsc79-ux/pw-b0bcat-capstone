@@ -1,0 +1,110 @@
+"""
+Render dictionary generation for visualization.
+
+Stage 6 of the PointCloud processing pipeline.
+"""
+
+import numpy as np
+
+
+def generate_render_dict(ground_PC, noise_PC, bounding_box_list, hazard_summary, plane_equation, reliability_warning=False, verbose=True):
+    """
+    Execute Stage 6: Output Generation.
+    
+    Assembles all pipeline results into a render dictionary for the interface subsystem.
+    Converts Open3D PointClouds to NumPy arrays and packages metadata for matplotlib/tkinter.
+    
+    Args:
+        ground_PC: Open3D PointCloud of ground plane
+        noise_PC: Open3D PointCloud of noise points
+        bounding_box_list: List of dicts with hazard bounding box info from Stage 5
+        hazard_summary: dict with hazard counts and metadata from Stage 5
+        plane_equation: NumPy array [a, b, c, d] of ground plane equation
+        reliability_warning: Boolean flag if ground plane may be unreliable
+        verbose: Print detailed output (default: True)
+    
+    Returns:
+        dict: render_dict with keys:
+            - 'ground_points': Nx3 NumPy array (x, y, z)
+            - 'ground_colors': Nx3 NumPy array (r, g, b) - green
+            - 'noise_points': Nx3 NumPy array (x, y, z)
+            - 'noise_colors': Nx3 NumPy array (r, g, b) - grey
+            - 'bounding_boxes': List of dicts with min/max bounds, center, extent, color
+            - 'hazard_summary': dict with hazard counts and analysis results
+            - 'plane_equation': dict with coefficients and normal vector
+    """
+    
+    if verbose:
+        print(f"\nStage 6: Output Generation")
+    
+    render_dict = {}
+    
+    # 1. Ground plane - convert to numpy arrays with RGB colors
+    ground_points = np.asarray(ground_PC.points)
+    ground_colors = np.tile([0.2, 0.8, 0.2], (len(ground_points), 1))  # Green
+    render_dict['ground_points'] = ground_points  # Nx3 array (x, y, z)
+    render_dict['ground_colors'] = ground_colors  # Nx3 array (r, g, b)
+    if verbose:
+        print(f"  ✓ Ground plane: {len(ground_points)} points (green)")
+    
+    # 2. Noise points - convert to numpy arrays with RGB colors
+    noise_points = np.asarray(noise_PC.points)
+    noise_colors = np.tile([0.5, 0.5, 0.5], (len(noise_points), 1))  # Grey
+    render_dict['noise_points'] = noise_points  # Nx3 array (x, y, z)
+    render_dict['noise_colors'] = noise_colors  # Nx3 array (r, g, b)
+    if verbose:
+        print(f"  ✓ Noise points: {len(noise_points)} points (grey)")
+    
+    # 3. Add bounding boxes from Stage 5 (already in correct format)
+    render_dict['bounding_boxes'] = bounding_box_list
+    
+    if verbose:
+        for bbox in bounding_box_list:
+            if bbox['type'] == 'rock':
+                center = bbox['center']
+                extent = bbox['extent']
+                print(f"  ✓ Rock hazard: BBox at ({center[0]:.2f}, {center[1]:.2f}, {center[2]:.2f})")
+                print(f"    Dimensions: {extent[0]:.2f}m × {extent[1]:.2f}m × {extent[2]:.2f}m (W×D×H)")
+            elif bbox['type'] == 'crater':
+                center = bbox['center']
+                grid_loc = bbox['grid_location']
+                depth = bbox['depth']
+                print(f"  ✓ Crater hazard: BBox at ({center[0]:.2f}, {center[1]:.2f}, {center[2]:.2f})")
+                print(f"    Grid location: ({grid_loc[0]}, {grid_loc[1]})")
+                print(f"    Max depth: {depth:.3f}m")
+    
+    # 4. Add hazard metadata
+    render_dict['hazard_summary'] = hazard_summary
+    
+    # 4.5 Add reliability warning flag
+    render_dict['reliability_warning'] = reliability_warning
+    
+    # 5. Add plane equation for reference (for drawing plane in 3D view)
+    render_dict['plane_equation'] = {
+        'coefficients': [float(x) for x in plane_equation],  # [a, b, c, d]
+        'normal': [float(plane_equation[0]), float(plane_equation[1]), float(plane_equation[2])]
+    }
+    
+    if verbose:
+        print(f"\n  === RENDER DICTIONARY ASSEMBLED ===")
+        print(f"  Contents:")
+        print(f"    - ground_points: {len(ground_points)} × 3 array")
+        print(f"    - ground_colors: {len(ground_points)} × 3 array")
+        print(f"    - noise_points: {len(noise_points)} × 3 array")
+        print(f"    - noise_colors: {len(noise_points)} × 3 array")
+        print(f"    - bounding_boxes: {len(bounding_box_list)} hazard boxes")
+        print(f"    - hazard_summary: {hazard_summary['total_hazards']} total hazards")
+        print(f"      • Slope: {'HAZARDOUS' if hazard_summary['slope_hazard'] else 'SAFE'} ({hazard_summary['slope_angle_deg']:.1f}°)")
+        print(f"      • Craters: {int(hazard_summary['crater_detected'])}")
+        print(f"      • Rocks: {hazard_summary['num_rock_hazards']}")
+        print(f"    - plane_equation: coefficients and normal vector")
+        
+        print(f"\n  Data types (matplotlib/tkinter compatible):")
+        print(f"    - All point clouds: NumPy arrays")
+        print(f"    - All colors: NumPy arrays (RGB values 0-1)")
+        print(f"    - Bounding boxes: Python dicts with min/max bounds as lists")
+        print(f"    - Metadata: Python primitives (bool, int, float)")
+        
+        print(f"\n  ✓ Stage 6 complete: Render dictionary ready for interface subsystem")
+    
+    return render_dict

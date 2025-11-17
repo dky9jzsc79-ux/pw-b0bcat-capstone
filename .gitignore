@@ -15,8 +15,15 @@ venv-mac/
 # Reads in Defaults, stores status of interface after runtime
 params.json
 
-# Ignore all Jupyter Notebook files
-*.ipynb
+# Test artifacts
+test_visualization.png
+test_*.png
+
+# No longer all Jupyter Notebook files
 
 # Ignore the notebook checkpoints folder
 .ipynb_checkpoints/
+GEMINI.md
+
+# hide mac os finder attributes
+.DS_Store

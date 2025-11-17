@@ -9,10 +9,60 @@
         "min_points": 10
     },
     "thresholds": {
-        "inlier_ratio": 0.75,
-        "voxel_size": 0.04,
-        "depth_window": 1.0,
-        "hazard_width": 0.20,
-        "slope_degrees": 35
-    }
+      "inlier_ratio": 0.65,
+      "voxel_size": 0.04,
+      "depth_window": 1.0,
+      "hazard_width": 0.2,
+      "slope_degrees": 35,
+      "depth_threshold": 0.04
+    },
+    "visualization": {
+        "axes_limits": {
+            "x_range": 30.0,
+            "y_range": 30.0,
+            "z_range": 10.0,
+            "auto_scale": true,
+            "comment": "auto_scale=true fits to data (test mode), false uses fixed ranges (operational mode)"
+        },
+        "point_sizes": {
+            "ground": 3,
+            "noise": 4,
+            "comment": "Point sizes in pixels for scatter plot"
+        },
+        "line_widths": {
+            "bbox_edges": 3.0,
+            "grid_lines": 0.5,
+            "plane_edges": 1.0
+        },
+        "text_sizes": {
+            "title": 14,
+            "axis_labels": 12,
+            "legend": 10,
+            "bbox_labels": 10
+        },
+        "colors": {
+            "ground": [0.0, 0.8, 0.0],
+            "noise": [0.5, 0.5, 0.5],
+            "rock": [1.0, 0.0, 0.0],
+            "crater": [1.0, 0.5, 0.0],
+            "plane_surface": [0.0, 1.0, 0.0]
+        },
+        "alpha_values": {
+            "ground": 0.3,
+            "noise": 0.6,
+            "grid": 0.3,
+            "plane_surface": 0.15
+        },
+        "ground_plane_surface": {
+            "enabled": true,
+            "mesh_resolution": 20,
+            "comment": "Semi-transparent ground plane surface at operational scale"
+        },
+        "view_angles": {
+            "elevation": 20,
+            "azimuth": 45,
+            "comment": "Initial camera viewing angle in degrees"
+        }
+    },
+    "updated_unix_s": 0
 }
