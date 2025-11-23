@@ -4,7 +4,7 @@ A real-time 3D point cloud processing pipeline for spatial intelligence hazard d
 
 **Target Platform**: Raspberry Pi 5 (8GB) running Python 3.11.2  
 **Current Status**: Phase 3.5 Complete - Real-Time Streaming GUI  
-**Processing Goal**: 4Hz refresh rate ✅ **EXCEEDED** (328 Hz on Mac)
+**Processing Goal**: 4Hz refresh rate **EXCEEDED** (328 Hz on Mac)
 
 ---
 
@@ -18,14 +18,14 @@ A real-time 3D point cloud processing pipeline for spatial intelligence hazard d
 5. **Hazard Classification** - Geometric analysis and bounding box generation
 6. **Rendering** - Output assembly for visualization
 
-### Phase 3: Threading & Optimization ⚡
+### Phase 3: Threading & Optimization
 - **Parallel Execution** - Stages 3 & 4 run concurrently (1.33x speedup)
 - **Continuous Streaming** - Producer/consumer pattern with configurable frame rate
 - **Live Config Reload** - Parameter updates every 5 seconds without restart
 - **Performance** - 328 Hz on Mac (82x faster than 4Hz target)
 - **Thread Safety** - Proper synchronization with queue-based communication
 
-### Phase 3.5: Real-Time Streaming GUI 🎥 NEW!
+### Phase 3.5: Real-Time Streaming GUI
 - **Live 3D Visualization** - Point cloud updates in real-time (100ms refresh)
 - **Interactive Controls** - Pause/resume/stop buttons
 - **Status Monitoring** - Frame counter, FPS display, queue size
@@ -106,7 +106,7 @@ Runs pipeline and opens unified interface with embedded 3D visualization, parame
   - Pan: middle-click + drag or toolbar
   - Save: toolbar button
 
-### Continuous Streaming Mode (Phase 3) ⚡
+### Continuous Streaming Mode (Phase 3)
 ```bash
 # Console-only streaming (performance testing)
 python main.py --continuous --frames 100 --rate 4.0
@@ -129,7 +129,7 @@ python main.py --continuous --sequential
 - Real-time frame rate monitoring
 - Press Ctrl+C to stop gracefully
 
-### Real-Time Streaming GUI (NEW - Phase 3.5) 🎥
+### Real-Time Streaming GUI (NEW - Phase 3.5)
 ```bash
 # Real-time 3D visualization (default 4Hz, unlimited frames)
 python main.py --continuous-gui
@@ -255,23 +255,29 @@ pw-b0bcat/
 - Configuration system with load/reload
 - Error handling and reliability checks
 
-### ✅ Phase 2: Interface Integration (Current)
+### ✅ Phase 2: Interface Integration
 - Command-line argument parsing (`--gui`, `--visualize`)
 - 3D matplotlib visualization with interactive controls
 - Tkinter parameter control GUI with atomic writes
 - Automated test suite
 
-### 📋 Phase 3: Threading & Optimization (Planned)
+### ✅ Phase 3: Threading & Optimization
 - Producer/consumer threading for live frame streaming
 - Parallel execution of Stages 3 & 4
 - Live configuration reload
 - Performance tuning for 4Hz target
 
-### 📋 Phase 4: Raspberry Pi Deployment (Planned)
+### ✅ Phase 4: Raspberry Pi Deployment
 - Headless Open3D configuration
 - Hardware integration
 - Production deployment
 - Performance validation on Pi 5
+
+### ✅ Phase 5: Refactoring & Cleanup (Current)
+- Clean Architecture implementation
+- Separation of concerns (`manager.py`, `runners.py`)
+- Simplified `main.py` entry point
+- Production-ready code structure
 
 ---
 

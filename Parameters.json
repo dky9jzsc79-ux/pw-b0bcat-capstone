@@ -1,6 +1,6 @@
 {
   "ransac": {
-    "distance_threshold": 0.014313939393939394,
+    "distance_threshold": 0.007619178082191781,
     "ransac_n": 3,
     "num_iterations": 1000
   },
@@ -84,12 +84,12 @@
       "comment": "Initial camera viewing angle in degrees"
     }
   },
-  "updated_unix_s": 1763347083.293955,
+  "updated_unix_s": 1763849971.165281,
   "interface": {
     "dbscan": {
       "epsilon_m": 0.027805214723926382,
       "min_points": 3
     },
-    "ransac_distance_threshold_cm": 1.4313939393939394
+    "ransac_distance_threshold_cm": 0.7619178082191781
   }
 }

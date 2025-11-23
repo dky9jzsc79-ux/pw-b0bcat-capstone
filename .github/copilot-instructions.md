@@ -60,16 +60,18 @@ pip install -r requirements.txt
 **Python Version**: 3.11.2 (verify with `python --version`)
 
 ### Current State
-The codebase is in **prototyping phase** with active development in Jupyter:
-- **Primary workspace**: `pipeline/prototype.ipynb` - develop and validate each stage here
-- Module files (`ground_plane.py`, `hazard_detection.py`, etc.) are empty stubs for future extraction
-- `main.py` not yet implemented (direct data input, no threading yet)
+The codebase is in **production readiness phase** (Phase 4 complete):
+- **Entry Point**: `main.py` (CLI only)
+- **Orchestrator**: `pipeline/manager.py` (Core logic)
+- **Runners**: `pipeline/runners.py` (Execution loops)
+- **Modules**: Fully extracted to `pipeline/*.py`
+- **Threading**: Producer/Consumer pattern implemented
+- **GUI**: Integrated real-time visualization available
 
 ### Development Approach
-1. **Prototype in Jupyter**: Use `pipeline/prototype.ipynb` with Open3D built-in datasets
-2. **Test each stage independently**: Validate outputs match expected format before proceeding
-3. **Extract to modules**: Move validated logic to respective `pipeline/*.py` files when stable
-4. **Profile performance**: Ensure each stage meets timing budget for 4Hz overall rate
+1. **Maintain Clean Architecture**: Keep `main.py` lightweight. Put logic in `pipeline/manager.py` or `pipeline/runners.py`.
+2. **Test with `main.py`**: Use `--continuous-gui` for full system validation.
+3. **Profile performance**: Ensure each stage meets timing budget for 4Hz overall rate
 
 ### Dependencies (requirements.txt)
 Core libraries for spatial processing:
