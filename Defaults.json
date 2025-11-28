@@ -2,7 +2,7 @@
     "ransac": {
         "distance_threshold": 0.01,
         "ransac_n": 3,
-        "num_iterations": 1000
+        "num_iterations": 9
     },
     "dbscan": {
         "eps": 0.05,
