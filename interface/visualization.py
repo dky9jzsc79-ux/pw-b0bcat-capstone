@@ -1,4 +1,5 @@
 """
+_________________LEGACY_________________
 3D visualization window for pipeline output.
 
 Creates matplotlib 3D scatter plots to visualize:
