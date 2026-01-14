@@ -2,6 +2,12 @@
 Hazard classification and bounding box generation.
 
 Stage 5 of the PointCloud processing pipeline.
+
+Detection Thresholds (TDC-86 spec):
+- All spatial values in meters (1.0 = 1 meter)
+- Minimum hazard size: 20cm (0.20m)
+- Slope/incline threshold: 35°
+- Voxel grid resolution: 4cm (0.04m)
 """
 
 import numpy as np
@@ -77,14 +83,16 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
     
     rock_clusters = []
     hazard_width = config['thresholds']['hazard_width']
-    min_rock_height = 0.01  # 1cm minimum height
-    min_rock_width = 0.01   # 1cm minimum width
+    # TDC-86 spec: minimum hazard size is 20cm (0.20m)
+    min_hazard_size = config['thresholds'].get('min_hazard_size', 0.20)
+    min_rock_height = min_hazard_size  # Height threshold from spec
+    min_rock_width = min_hazard_size   # Width threshold from spec
     
     for idx, cluster_pc in enumerate(positive_cluster_list):
         bbox = cluster_pc.get_axis_aligned_bounding_box()
         extent = bbox.get_extent()
         
-        # Basic rock criteria: height > 1cm, width > 1cm
+        # Rock criteria: height AND width must exceed minimum hazard size (20cm)
         is_rock = extent[2] > min_rock_height and max(extent[0], extent[1]) > min_rock_width
         
         if is_rock:

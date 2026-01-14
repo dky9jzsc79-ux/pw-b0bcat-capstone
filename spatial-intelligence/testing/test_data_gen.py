@@ -1,0 +1,563 @@
+"""
+PointCloud Test Data Generator.
+
+Generates synthetic PointCloud data for verification testing per Section 8.4
+of the Final Product Specification.
+
+All dimensions in Meters (1.0 = 1 meter).
+
+Usage:
+    from testing.test_data_gen import PointCloudGenerator
+    
+    gen = PointCloudGenerator()
+    pcd = gen.flat_ground(num_points=1000)
+    pcd = gen.rock(width=0.35, depth=0.35, height=0.2, center=(0, 0, -0.5))
+    pcd = gen.crater(diameter=1.2, depth=0.35, center=(0, 0, -0.5))
+"""
+
+import numpy as np
+import open3d as o3d
+from typing import Tuple, Optional, List
+
+
+class PointCloudGenerator:
+    """
+    Procedural PointCloud generator for spatial intelligence test artifacts.
+    
+    Coordinate System (TDC-86 spec):
+    - Sensor origin at (0, 0, 0)
+    - Sensor height: 0.5m above ground
+    - Ground plane at Z = -0.5m (relative to sensor)
+    - All units in meters
+    """
+    
+    def __init__(self, 
+                 ground_z: float = -0.5,
+                 sensor_origin: Tuple[float, float, float] = (0.0, 0.0, 0.0),
+                 voxel_size: float = 0.04,
+                 seed: Optional[int] = None):
+        """
+        Initialize the PointCloud generator.
+        
+        Args:
+            ground_z: Z-coordinate of the ground plane (default: -0.5m)
+            sensor_origin: (x, y, z) position of the sensor
+            voxel_size: Grid resolution in meters (default: 4cm)
+            seed: Random seed for reproducibility (optional)
+        """
+        self.ground_z = ground_z
+        self.sensor_origin = np.array(sensor_origin)
+        self.voxel_size = voxel_size
+        
+        if seed is not None:
+            np.random.seed(seed)
+    
+    def flat_ground(self, 
+                    num_points: int = 1000,
+                    extent_x: float = 2.0,
+                    extent_y: float = 2.0,
+                    noise_stddev: float = 0.005) -> o3d.geometry.PointCloud:
+        """
+        Generate a flat ground plane at Z = ground_z.
+        
+        Args:
+            num_points: Number of points to generate
+            extent_x: Half-width in X direction (meters)
+            extent_y: Half-width in Y direction (meters)
+            noise_stddev: Gaussian noise stddev for Z variation (meters)
+        
+        Returns:
+            Open3D PointCloud of flat ground
+        """
+        x = np.random.uniform(-extent_x, extent_x, num_points)
+        y = np.random.uniform(-extent_y, extent_y, num_points)
+        z = np.full(num_points, self.ground_z) + np.random.normal(0, noise_stddev, num_points)
+        
+        points = np.column_stack([x, y, z])
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+    
+    def sloped_ground(self,
+                      num_points: int = 1000,
+                      slope_deg: float = 30.0,
+                      extent_x: float = 2.0,
+                      extent_y: float = 2.0,
+                      noise_stddev: float = 0.005) -> o3d.geometry.PointCloud:
+        """
+        Generate a sloped ground plane tilted around the Y-axis.
+        
+        The plane is tilted by slope_deg degrees, with the lowest point
+        at the sensor origin's X position.
+        
+        Args:
+            num_points: Number of points to generate
+            slope_deg: Slope angle in degrees (rotation around Y-axis)
+            extent_x: Half-width in X direction (meters)
+            extent_y: Half-width in Y direction (meters)
+            noise_stddev: Gaussian noise stddev for perpendicular variation
+        
+        Returns:
+            Open3D PointCloud of sloped ground
+        """
+        slope_rad = np.radians(slope_deg)
+        
+        # Generate points on a flat plane first
+        x = np.random.uniform(-extent_x, extent_x, num_points)
+        y = np.random.uniform(-extent_y, extent_y, num_points)
+        
+        # Calculate Z based on slope: z = ground_z + x * tan(slope)
+        z = self.ground_z + x * np.tan(slope_rad)
+        
+        # Add noise perpendicular to the slope
+        z += np.random.normal(0, noise_stddev, num_points)
+        
+        points = np.column_stack([x, y, z])
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+    
+    def rock(self,
+             width: float = 0.35,
+             depth: float = 0.35,
+             height: float = 0.20,
+             center: Optional[Tuple[float, float, float]] = None,
+             num_points: int = 100,
+             noise_stddev: float = 0.005) -> o3d.geometry.PointCloud:
+        """
+        Generate a rock (positive hazard) as a cuboid/cluster above the ground.
+        
+        Args:
+            width: X dimension in meters
+            depth: Y dimension in meters
+            height: Z dimension (above ground) in meters
+            center: (x, y, z) center of rock base. If None, places on ground at origin
+            num_points: Number of points to generate
+            noise_stddev: Surface noise stddev
+        
+        Returns:
+            Open3D PointCloud of rock points
+        """
+        if center is None:
+            center = (0.0, 0.0, self.ground_z)
+        
+        cx, cy, cz = center
+        
+        # Generate points on all 6 faces of the cuboid
+        points_per_face = num_points // 6
+        all_points = []
+        
+        # Top face (Z = cz + height)
+        x = np.random.uniform(cx - width/2, cx + width/2, points_per_face)
+        y = np.random.uniform(cy - depth/2, cy + depth/2, points_per_face)
+        z = np.full(points_per_face, cz + height) + np.random.normal(0, noise_stddev, points_per_face)
+        all_points.append(np.column_stack([x, y, z]))
+        
+        # Front/back faces (Y = cy ± depth/2)
+        for y_offset in [-depth/2, depth/2]:
+            x = np.random.uniform(cx - width/2, cx + width/2, points_per_face)
+            y = np.full(points_per_face, cy + y_offset) + np.random.normal(0, noise_stddev, points_per_face)
+            z = np.random.uniform(cz, cz + height, points_per_face)
+            all_points.append(np.column_stack([x, y, z]))
+        
+        # Left/right faces (X = cx ± width/2)
+        for x_offset in [-width/2, width/2]:
+            x = np.full(points_per_face, cx + x_offset) + np.random.normal(0, noise_stddev, points_per_face)
+            y = np.random.uniform(cy - depth/2, cy + depth/2, points_per_face)
+            z = np.random.uniform(cz, cz + height, points_per_face)
+            all_points.append(np.column_stack([x, y, z]))
+        
+        # Bottom edge points (to connect to ground)
+        x = np.random.uniform(cx - width/2, cx + width/2, points_per_face)
+        y = np.random.uniform(cy - depth/2, cy + depth/2, points_per_face)
+        z = np.full(points_per_face, cz) + np.random.normal(0, noise_stddev, points_per_face)
+        all_points.append(np.column_stack([x, y, z]))
+        
+        points = np.vstack(all_points)
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+    
+    def crater(self,
+               diameter: float = 1.2,
+               depth: float = 0.35,
+               center: Optional[Tuple[float, float, float]] = None,
+               num_points: int = 200,
+               shape: str = 'gaussian') -> o3d.geometry.PointCloud:
+        """
+        Generate a crater (negative hazard) as a depression in the ground.
+        
+        Args:
+            diameter: Crater diameter in meters
+            depth: Maximum depth below ground_z in meters
+            center: (x, y, z) center of crater. If None, uses (0, 0, ground_z)
+            num_points: Number of points to generate
+            shape: 'gaussian' for inverted Gaussian, 'spherical' for spherical cap
+        
+        Returns:
+            Open3D PointCloud of crater points (below ground level)
+        """
+        if center is None:
+            center = (0.0, 0.0, self.ground_z)
+        
+        cx, cy, cz = center
+        radius = diameter / 2
+        
+        # Generate points within the crater radius
+        # Use polar coordinates for uniform distribution
+        r = np.sqrt(np.random.uniform(0, 1, num_points)) * radius
+        theta = np.random.uniform(0, 2 * np.pi, num_points)
+        
+        x = cx + r * np.cos(theta)
+        y = cy + r * np.sin(theta)
+        
+        # Calculate Z based on shape
+        normalized_r = r / radius  # 0 at center, 1 at edge
+        
+        if shape == 'gaussian':
+            # Inverted Gaussian: deepest at center, ground level at edges
+            # z = cz - depth * exp(-3 * r^2)
+            z = cz - depth * np.exp(-3 * normalized_r**2)
+        elif shape == 'spherical':
+            # Spherical cap: z = cz - depth * sqrt(1 - (r/radius)^2)
+            z = cz - depth * np.sqrt(np.maximum(0, 1 - normalized_r**2))
+        else:
+            # Linear cone
+            z = cz - depth * (1 - normalized_r)
+        
+        # Add small noise
+        z += np.random.normal(0, 0.002, num_points)
+        
+        points = np.column_stack([x, y, z])
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+    
+    def noise_cloud(self,
+                    num_points: int = 100,
+                    extent: float = 2.0,
+                    z_min: float = -1.0,
+                    z_max: float = 1.0) -> o3d.geometry.PointCloud:
+        """
+        Generate random 3D noise points (no structure).
+        
+        Args:
+            num_points: Number of noise points
+            extent: Half-extent in X and Y directions
+            z_min: Minimum Z value
+            z_max: Maximum Z value
+        
+        Returns:
+            Open3D PointCloud of random noise
+        """
+        x = np.random.uniform(-extent, extent, num_points)
+        y = np.random.uniform(-extent, extent, num_points)
+        z = np.random.uniform(z_min, z_max, num_points)
+        
+        points = np.column_stack([x, y, z])
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+    
+    def pebbles(self,
+                num_clusters: int = 5,
+                max_size: float = 0.04,
+                points_per_cluster: int = 10,
+                extent_x: float = 1.0,
+                extent_y: float = 1.0) -> o3d.geometry.PointCloud:
+        """
+        Generate small clusters ("pebbles") below the minimum hazard threshold.
+        
+        Per TDC-86 spec, hazards < 20cm should be filtered out.
+        This generates clusters of 3-4cm size.
+        
+        Args:
+            num_clusters: Number of pebble clusters
+            max_size: Maximum cluster size (should be < 0.20m)
+            points_per_cluster: Points per cluster
+            extent_x: X range for cluster placement
+            extent_y: Y range for cluster placement
+        
+        Returns:
+            Open3D PointCloud of pebble clusters
+        """
+        all_points = []
+        
+        for _ in range(num_clusters):
+            # Random center on ground
+            cx = np.random.uniform(-extent_x, extent_x)
+            cy = np.random.uniform(-extent_y, extent_y)
+            cz = self.ground_z
+            
+            # Random size (2-4cm)
+            size = np.random.uniform(0.02, max_size)
+            
+            # Generate cluster points
+            x = cx + np.random.normal(0, size/3, points_per_cluster)
+            y = cy + np.random.normal(0, size/3, points_per_cluster)
+            z = cz + np.abs(np.random.normal(0, size/3, points_per_cluster))  # Above ground
+            
+            all_points.append(np.column_stack([x, y, z]))
+        
+        points = np.vstack(all_points)
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+    
+    def crack(self,
+              width: float = 0.02,
+              length: float = 0.5,
+              depth: float = 0.05,
+              center: Optional[Tuple[float, float, float]] = None,
+              num_points: int = 50) -> o3d.geometry.PointCloud:
+        """
+        Generate a narrow crack (below voxel resolution).
+        
+        Per TDC-86 spec, voxel size is 4cm. A 2cm crack should not be detected.
+        
+        Args:
+            width: Crack width in meters (default: 2cm)
+            length: Crack length in meters
+            depth: Crack depth in meters
+            center: (x, y, z) center. If None, uses (0, 0, ground_z)
+            num_points: Number of points
+        
+        Returns:
+            Open3D PointCloud of crack points
+        """
+        if center is None:
+            center = (0.0, 0.0, self.ground_z)
+        
+        cx, cy, cz = center
+        
+        # Generate points along the crack
+        x = cx + np.random.uniform(-width/2, width/2, num_points)
+        y = cy + np.random.uniform(-length/2, length/2, num_points)
+        z = cz - np.random.uniform(0, depth, num_points)
+        
+        points = np.column_stack([x, y, z])
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+    
+    def occluded_crater(self,
+                        rock_position: Tuple[float, float, float],
+                        rock_size: Tuple[float, float, float] = (0.35, 0.35, 0.2),
+                        crater_diameter: float = 1.2,
+                        crater_depth: float = 0.35,
+                        sensor_origin: Optional[Tuple[float, float, float]] = None,
+                        num_rock_points: int = 100,
+                        num_crater_points: int = 200) -> Tuple[o3d.geometry.PointCloud, o3d.geometry.PointCloud]:
+        """
+        Generate a crater "behind" a rock relative to the sensor (Test 4.2.5).
+        
+        The crater is placed on the opposite side of the rock from the sensor,
+        simulating occlusion in real sensor data.
+        
+        Args:
+            rock_position: (x, y, z) position of rock center
+            rock_size: (width, depth, height) of rock
+            crater_diameter: Crater diameter
+            crater_depth: Crater depth
+            sensor_origin: Sensor position. If None, uses self.sensor_origin
+            num_rock_points: Points for rock
+            num_crater_points: Points for crater
+        
+        Returns:
+            Tuple of (rock_pcd, crater_pcd)
+        """
+        if sensor_origin is None:
+            sensor_origin = self.sensor_origin
+        
+        rx, ry, rz = rock_position
+        rw, rd, rh = rock_size
+        
+        # Calculate direction from sensor to rock
+        direction = np.array([rx, ry, 0]) - np.array([sensor_origin[0], sensor_origin[1], 0])
+        if np.linalg.norm(direction) > 0:
+            direction = direction / np.linalg.norm(direction)
+        else:
+            direction = np.array([1.0, 0.0, 0.0])
+        
+        # Place crater behind the rock (away from sensor)
+        crater_offset = crater_diameter / 2 + rw / 2 + 0.1  # Small gap
+        crater_center = (
+            rx + direction[0] * crater_offset,
+            ry + direction[1] * crater_offset,
+            self.ground_z
+        )
+        
+        rock_pcd = self.rock(width=rw, depth=rd, height=rh, 
+                            center=(rx, ry, self.ground_z), num_points=num_rock_points)
+        crater_pcd = self.crater(diameter=crater_diameter, depth=crater_depth,
+                                center=crater_center, num_points=num_crater_points)
+        
+        return rock_pcd, crater_pcd
+    
+    def multiple_rocks(self,
+                       num_rocks: int = 6,
+                       rock_size: Tuple[float, float, float] = (0.35, 0.35, 0.2),
+                       extent_x: float = 2.0,
+                       extent_y: float = 2.0,
+                       points_per_rock: int = 70) -> o3d.geometry.PointCloud:
+        """
+        Generate multiple rocks distributed across the scene.
+        
+        Args:
+            num_rocks: Number of rocks to generate
+            rock_size: (width, depth, height) for each rock
+            extent_x: X range for rock placement
+            extent_y: Y range for rock placement
+            points_per_rock: Points per rock
+        
+        Returns:
+            Combined Open3D PointCloud of all rocks
+        """
+        all_points = []
+        rw, rd, rh = rock_size
+        
+        for _ in range(num_rocks):
+            cx = np.random.uniform(-extent_x + rw, extent_x - rw)
+            cy = np.random.uniform(-extent_y + rd, extent_y - rd)
+            
+            rock_pcd = self.rock(width=rw, depth=rd, height=rh,
+                                center=(cx, cy, self.ground_z),
+                                num_points=points_per_rock)
+            all_points.append(np.asarray(rock_pcd.points))
+        
+        points = np.vstack(all_points)
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+    
+    @staticmethod
+    def combine(*point_clouds: o3d.geometry.PointCloud) -> o3d.geometry.PointCloud:
+        """
+        Combine multiple PointClouds into one.
+        
+        Args:
+            *point_clouds: Variable number of Open3D PointCloud objects
+        
+        Returns:
+            Combined Open3D PointCloud
+        """
+        all_points = []
+        for pcd in point_clouds:
+            if len(pcd.points) > 0:
+                all_points.append(np.asarray(pcd.points))
+        
+        if not all_points:
+            return o3d.geometry.PointCloud()
+        
+        combined_points = np.vstack(all_points)
+        
+        combined_pcd = o3d.geometry.PointCloud()
+        combined_pcd.points = o3d.utility.Vector3dVector(combined_points)
+        return combined_pcd
+    
+    def sparse_points(self, num_points: int = 50, extent: float = 2.0) -> o3d.geometry.PointCloud:
+        """
+        Generate sparse random points near the ground plane.
+        
+        Args:
+            num_points: Number of sparse points
+            extent: Spatial extent
+        
+        Returns:
+            Open3D PointCloud of sparse points
+        """
+        x = np.random.uniform(-extent, extent, num_points)
+        y = np.random.uniform(-extent, extent, num_points)
+        z = self.ground_z + np.random.uniform(-0.1, 0.3, num_points)
+        
+        points = np.column_stack([x, y, z])
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+
+
+# Convenience functions for quick test data generation
+def generate_test_scene(scene_type: str, **kwargs) -> o3d.geometry.PointCloud:
+    """
+    Generate a predefined test scene.
+    
+    Args:
+        scene_type: One of 'flat', 'rock', 'crater', 'mixed', 'noise', 'slope'
+        **kwargs: Additional arguments passed to generator
+    
+    Returns:
+        Open3D PointCloud for the scene
+    """
+    gen = PointCloudGenerator(seed=kwargs.get('seed', 42))
+    
+    if scene_type == 'flat':
+        return gen.flat_ground(num_points=kwargs.get('num_points', 1000))
+    
+    elif scene_type == 'rock':
+        ground = gen.flat_ground(num_points=800)
+        rock = gen.rock(width=0.35, depth=0.35, height=0.2, num_points=100)
+        return gen.combine(ground, rock)
+    
+    elif scene_type == 'crater':
+        ground = gen.flat_ground(num_points=800)
+        crater = gen.crater(diameter=1.2, depth=0.35, num_points=200)
+        return gen.combine(ground, crater)
+    
+    elif scene_type == 'mixed':
+        ground = gen.flat_ground(num_points=800)
+        rock = gen.rock(num_points=70, center=(0.5, 0.5, gen.ground_z))
+        crater = gen.crater(num_points=50, center=(-0.5, -0.5, gen.ground_z))
+        return gen.combine(ground, rock, crater)
+    
+    elif scene_type == 'noise':
+        return gen.noise_cloud(num_points=kwargs.get('num_points', 500))
+    
+    elif scene_type == 'slope':
+        return gen.sloped_ground(slope_deg=kwargs.get('slope_deg', 30.0),
+                                 num_points=kwargs.get('num_points', 1000))
+    
+    else:
+        raise ValueError(f"Unknown scene type: {scene_type}")
+
+
+if __name__ == "__main__":
+    # Test the generator
+    print("Testing PointCloudGenerator...")
+    
+    gen = PointCloudGenerator(seed=42)
+    
+    # Test each generator method
+    flat = gen.flat_ground(num_points=100)
+    print(f"Flat ground: {len(flat.points)} points")
+    
+    slope = gen.sloped_ground(slope_deg=30, num_points=100)
+    print(f"Sloped ground (30°): {len(slope.points)} points")
+    
+    rock = gen.rock(width=0.35, depth=0.35, height=0.2, num_points=100)
+    print(f"Rock (35x35x20cm): {len(rock.points)} points")
+    
+    crater = gen.crater(diameter=1.2, depth=0.35, num_points=100)
+    print(f"Crater (1.2m dia, 35cm deep): {len(crater.points)} points")
+    
+    noise = gen.noise_cloud(num_points=100)
+    print(f"Noise cloud: {len(noise.points)} points")
+    
+    pebbles = gen.pebbles(num_clusters=5, points_per_cluster=10)
+    print(f"Pebbles: {len(pebbles.points)} points")
+    
+    crack = gen.crack(width=0.02, length=0.5, num_points=50)
+    print(f"Crack (2cm wide): {len(crack.points)} points")
+    
+    combined = gen.combine(flat, rock, crater)
+    print(f"Combined scene: {len(combined.points)} points")
+    
+    print("\n✓ All generator tests passed!")

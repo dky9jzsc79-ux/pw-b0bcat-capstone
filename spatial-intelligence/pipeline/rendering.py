@@ -2,6 +2,11 @@
 Render dictionary generation for visualization.
 
 Stage 6 of the PointCloud processing pipeline.
+
+Output Format:
+- All coordinates in meters (1.0 = 1 meter)
+- Operational range: 30m
+- Visualization axes: X/Y ±15m, Z 0-10m
 """
 
 import numpy as np

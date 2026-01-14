@@ -2,6 +2,13 @@
 Positive and negative hazard detection.
 
 Stages 3 & 4 of the PointCloud processing pipeline.
+
+Spatial Parameters (TDC-86 spec):
+- All values in meters (1.0 = 1 meter)
+- Voxel size: 4cm (0.04m)
+- Max operational range: 30m
+- Minimum detectable hazard: 20cm (0.20m)
+- Uses sparse grid representation to handle 30m range efficiently
 """
 
 import numpy as np
