@@ -11,9 +11,10 @@ import time
 from pathlib import Path
 
 
-# Configuration file paths (relative to spatial-intelligence directory)
-DEFAULTS_PATH = Path(__file__).parent.parent / "Defaults.json"
-PARAMETERS_PATH = Path(__file__).parent.parent / "Parameters.json"
+# Configuration file paths (relative to project root, not spatial-intelligence)
+_PROJECT_ROOT = Path(__file__).parent.parent.parent  # spatial-intelligence/../ = project root
+DEFAULTS_PATH = _PROJECT_ROOT / "Defaults.json"
+PARAMETERS_PATH = _PROJECT_ROOT / "Parameters.json"
 
 
 def load_config(force_reset: bool = False) -> dict:

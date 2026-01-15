@@ -11,8 +11,13 @@ Supports:
 import argparse
 import sys
 import traceback
-import open3d as o3d
 from pathlib import Path
+
+# Add spatial-intelligence to Python path for pipeline imports
+_PROJECT_ROOT = Path(__file__).parent
+sys.path.insert(0, str(_PROJECT_ROOT / "spatial-intelligence"))
+
+import open3d as o3d
 
 # Import pipeline modules
 from pipeline.config_loader import load_config
@@ -50,6 +55,13 @@ Examples:
   python main.py --continuous-gui --frames 0 --rate 4.0    # Alternative: --frames 0 = infinite
   python main.py --continuous-gui --frames 50 --rate 4.0   # Limited run with live visualization
   python main.py --continuous-gui --infinite --rate 10.0   # High-speed infinite mode
+  
+  # Test landscape visualizer - View generated test scenes
+  python main.py --test-viz                         # Launch with default 'mixed' scene
+  python main.py --test-viz --scene flat            # Start with flat ground scene
+  python main.py --test-viz --scene crater          # Start with crater scene
+  python main.py --test-viz --auto-cycle            # Auto-cycle through all scenes
+  python main.py --test-viz --scene rock --auto-cycle   # Start from rock, then cycle
         """
     )
     parser.add_argument(
@@ -99,11 +111,66 @@ Examples:
         action='store_true',
         help='Disable parallel execution (use sequential Stages 3 & 4)'
     )
+    parser.add_argument(
+        '--test-viz',
+        action='store_true',
+        help='Launch test visualizer GUI to view generated test landscapes'
+    )
+    parser.add_argument(
+        '--scene',
+        type=str,
+        default='mixed',
+        choices=['flat', 'rock', 'crater', 'mixed', 'slope', 'noise'],
+        help='Initial scene type for test visualizer (default: mixed)'
+    )
+    parser.add_argument(
+        '--auto-cycle',
+        action='store_true',
+        help='Start test visualizer in auto-cycle mode'
+    )
     
     args = parser.parse_args()
     
     print("PointCloud Hazard Detection Pipeline")
     print("="*60)
+    
+    # Test visualizer mode - launches GUI with generated test landscapes
+    if args.test_viz:
+        try:
+            print("\nLaunching Test Landscape Visualizer...")
+            print("="*60)
+            print("Features:")
+            print("  • Generate and visualize test point cloud scenes")
+            print("  • Switch between scene types (flat, rock, crater, mixed, slope, noise)")
+            print("  • Adjust generator parameters in real-time")
+            print("  • Auto-cycle through all test scenes")
+            print("  • Process each scene through the full pipeline")
+            print("="*60)
+            
+            # Load config for pipeline processing
+            config = load_config()
+            
+            from testing.test_visualizer import TestVisualizerGUI
+            gui = TestVisualizerGUI(config, initial_scene=args.scene)
+            
+            # Start auto-cycle if requested
+            if args.auto_cycle:
+                gui.auto_cycling = True
+                gui.cycle_button.config(text="⏹ Stop Auto-Cycle")
+                gui.root.after(100, gui._auto_cycle_step)
+            
+            gui.run()
+            print("\n✓ Test Visualizer closed")
+            return 0
+        except ImportError as e:
+            print(f"❌ ERROR: Could not import test visualizer: {e}")
+            print("  Make sure all dependencies are installed.")
+            traceback.print_exc()
+            return 1
+        except Exception as e:
+            print(f"❌ Test visualizer error: {e}")
+            traceback.print_exc()
+            return 1
     
     # Load test data path
     test_data_path = Path(__file__).parent / 'golden_test_data.pcd'
