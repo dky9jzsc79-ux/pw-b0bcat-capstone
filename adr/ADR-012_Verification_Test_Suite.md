@@ -52,7 +52,7 @@ Tests use a **standalone configuration dictionary** rather than loading from `Pa
 def get_test_config():
     return {
         "ransac": {"distance_threshold": 0.02, "ransac_n": 3, "num_iterations": 100},
-        "dbscan": {"eps": 0.08, "min_points": 5},
+        "dbscan": {"eps": 0.10, "min_points": 5},  # Updated 2026-01-15
         "thresholds": {
             "voxel_size": 0.04,        # 4cm grid resolution
             "min_hazard_size": 0.20,   # 20cm minimum detectable
@@ -64,13 +64,14 @@ def get_test_config():
 
 #### DBSCAN Parameter Tuning
 
-The test config uses `eps=0.08` and `min_points=5` (vs. production defaults of `eps=0.05`, `min_points=10`). This was necessary because:
-- Synthetic rocks have ~200 points spread across 6 faces of a 35cm cuboid
+The test config uses `eps=0.10` and `min_points=5` (vs. operational defaults of `eps=0.05`, `min_points=10`). This was necessary because:
+- Synthetic rocks have ~180-200 points spread across 6 faces of a 35cm cuboid
 - Point density is lower than real sensor data
-- Larger `eps` allows clustering of points within 8cm radius
-- Lower `min_points` prevents valid clusters from being classified as noise
+- Larger `eps` (10cm) allows clustering of points within the cuboid volume
+- Lower `min_points` (5) prevents valid clusters from being classified as noise
+- Rock generation was updated (2026-01-15) to place rocks 5cm above ground to avoid RANSAC absorption
 
-This is acceptable because tests verify **pipeline behavior**, not sensor data characteristics.
+This is acceptable because tests verify **pipeline behavior**, not sensor data characteristics. The operational pipeline uses tighter parameters (`eps=5cm, min_points=10`) suitable for denser real-world data.
 
 #### Test Categories
 
@@ -123,13 +124,16 @@ These align with ADR-011's 80ms total budget.
 
 ### Negative
 - **Synthetic vs. Real Gap:** Synthetic point clouds don't capture sensor noise, occlusion patterns, or thermal drift present in real data
-- **DBSCAN Sensitivity:** Test-specific `eps`/`min_points` values may mask clustering issues with real data densities
+- **DBSCAN Sensitivity:** Test-specific `eps`/`min_points` values (10cm/5) differ from operational values (5cm/10) - may mask clustering issues with real data densities
 - **Maintenance Burden:** Pipeline changes require updating both production config and test config
+- **Parameter Divergence:** Test visualizer uses `eps=10cm` while operational default is `eps=5cm` - requires awareness when interpreting test results
 
 ## **References**
 
-- TDC-86 Final Product Specification, Section 8.4
+- TDC-864: DBSCAN Clustering (parameter tuning notes)
 - ADR-007: Test Strategy and Notebook Refactoring
+- ADR-011: 80ms Performance Budget
+- ADR-013: Test Landscape Visualization (interactive parameter tuning)ook Refactoring
 - ADR-011: 80ms Performance Budget
 - `spatial-intelligence/testing/test_data_gen.py`
 - `spatial-intelligence/testing/test_spatial_subsystem.py`

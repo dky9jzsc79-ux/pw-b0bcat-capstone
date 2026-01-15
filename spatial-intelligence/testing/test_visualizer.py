@@ -98,6 +98,7 @@ class TestVisualizerGUI:
         self._create_visualization_panel()
         self._create_scene_selector()
         self._create_generator_controls()
+        self._create_pipeline_controls()
         self._create_action_controls()
         self._create_info_panel()
         self._create_status_bar()
@@ -264,6 +265,96 @@ class TestVisualizerGUI:
         seed_entry.pack(side=tk.LEFT)
         ttk.Button(seed_frame, text="Randomize", command=self._randomize_seed, width=10).pack(side=tk.LEFT, padx=5)
     
+    def _create_pipeline_controls(self):
+        """Create sliders for pipeline detection parameters (DBSCAN, RANSAC)."""
+        pipeline_group = ttk.LabelFrame(self.scrollable_frame, text="Pipeline Parameters", padding=10)
+        pipeline_group.pack(fill=tk.X, padx=10, pady=10)
+        
+        # Info label
+        info = ttk.Label(
+            pipeline_group,
+            text="Adjust detection thresholds\n(Changes apply on regenerate)",
+            font=('Arial', 9),
+            foreground='blue'
+        )
+        info.pack(pady=5)
+        
+        # RANSAC distance threshold (in cm for readability)
+        ttk.Label(pipeline_group, text="RANSAC Threshold (cm)", font=('Arial', 9, 'bold')).pack(anchor=tk.W)
+        initial_ransac_cm = self.config["ransac"]["distance_threshold"] * 100.0
+        self.var_ransac = tk.DoubleVar(value=initial_ransac_cm)
+        ransac_scale = ttk.Scale(
+            pipeline_group, from_=0.5, to=10.0, orient="horizontal",
+            variable=self.var_ransac,
+            style='Thick.Horizontal.TScale', length=200
+        )
+        ransac_scale.pack(fill=tk.X, pady=(0, 5))
+        self.ransac_value_label = ttk.Label(pipeline_group, text=f"{initial_ransac_cm:.1f} cm")
+        self.ransac_value_label.pack(anchor=tk.W)
+        self.var_ransac.trace_add('write', self._on_pipeline_param_change)
+        
+        # DBSCAN epsilon (in cm for readability)
+        ttk.Label(pipeline_group, text="DBSCAN Epsilon (cm)", font=('Arial', 9, 'bold')).pack(anchor=tk.W, pady=(10, 0))
+        initial_eps_cm = self.config["dbscan"]["eps"] * 100.0
+        self.var_eps = tk.DoubleVar(value=initial_eps_cm)
+        eps_scale = ttk.Scale(
+            pipeline_group, from_=1.0, to=20.0, orient="horizontal",
+            variable=self.var_eps,
+            style='Thick.Horizontal.TScale', length=200
+        )
+        eps_scale.pack(fill=tk.X, pady=(0, 5))
+        self.eps_value_label = ttk.Label(pipeline_group, text=f"{initial_eps_cm:.1f} cm")
+        self.eps_value_label.pack(anchor=tk.W)
+        self.var_eps.trace_add('write', self._on_pipeline_param_change)
+        
+        # DBSCAN min points
+        ttk.Label(pipeline_group, text="DBSCAN Min Points", font=('Arial', 9, 'bold')).pack(anchor=tk.W, pady=(10, 0))
+        initial_minpts = self.config["dbscan"]["min_points"]
+        self.var_minpts = tk.IntVar(value=initial_minpts)
+        minpts_scale = ttk.Scale(
+            pipeline_group, from_=2, to=30, orient="horizontal",
+            variable=self.var_minpts,
+            style='Thick.Horizontal.TScale', length=200
+        )
+        minpts_scale.pack(fill=tk.X, pady=(0, 5))
+        self.minpts_value_label = ttk.Label(pipeline_group, text=f"{initial_minpts} pts")
+        self.minpts_value_label.pack(anchor=tk.W)
+        self.var_minpts.trace_add('write', self._on_pipeline_param_change)
+        
+        # Depth threshold for crater detection (in cm)
+        ttk.Label(pipeline_group, text="Crater Depth Thresh (cm)", font=('Arial', 9, 'bold')).pack(anchor=tk.W, pady=(10, 0))
+        initial_depth_thresh_cm = self.config["thresholds"]["depth_threshold"] * 100.0
+        self.var_depth_thresh = tk.DoubleVar(value=initial_depth_thresh_cm)
+        depth_scale = ttk.Scale(
+            pipeline_group, from_=1.0, to=20.0, orient="horizontal",
+            variable=self.var_depth_thresh,
+            style='Thick.Horizontal.TScale', length=200
+        )
+        depth_scale.pack(fill=tk.X, pady=(0, 5))
+        self.depth_thresh_label = ttk.Label(pipeline_group, text=f"{initial_depth_thresh_cm:.1f} cm")
+        self.depth_thresh_label.pack(anchor=tk.W)
+        self.var_depth_thresh.trace_add('write', self._on_pipeline_param_change)
+
+    def _on_pipeline_param_change(self, *args):
+        """Handle pipeline parameter slider changes - update config and labels."""
+        # Get values
+        ransac_cm = float(self.var_ransac.get())
+        eps_cm = float(self.var_eps.get())
+        minpts = int(self.var_minpts.get())
+        depth_thresh_cm = float(self.var_depth_thresh.get())
+        
+        # Update labels
+        self.ransac_value_label.config(text=f"{ransac_cm:.1f} cm")
+        self.eps_value_label.config(text=f"{eps_cm:.1f} cm")
+        self.minpts_value_label.config(text=f"{minpts} pts")
+        self.depth_thresh_label.config(text=f"{depth_thresh_cm:.1f} cm")
+        
+        # Update config (convert cm to meters)
+        self.config["ransac"]["distance_threshold"] = ransac_cm / 100.0
+        self.config["dbscan"]["eps"] = eps_cm / 100.0
+        self.config["dbscan"]["min_points"] = minpts
+        self.config["thresholds"]["depth_threshold"] = depth_thresh_cm / 100.0
+
     def _create_action_controls(self):
         """Create action buttons."""
         action_group = ttk.LabelFrame(self.scrollable_frame, text="Actions", padding=10)
@@ -414,7 +505,13 @@ class TestVisualizerGUI:
             return self.generator.combine(ground, rock)
         
         elif scene_type == 'crater':
-            ground = self.generator.flat_ground(num_points=self.num_ground_points)
+            # Generate ground WITH HOLE where crater is
+            ground = self.generator.flat_ground_with_crater_hole(
+                num_points=self.num_ground_points,
+                crater_center=(0.0, 0.0),
+                crater_diameter=1.2
+            )
+            # Generate crater wall points (below ground)
             crater = self.generator.crater(
                 diameter=1.2, 
                 depth=self.crater_depth,
@@ -423,7 +520,12 @@ class TestVisualizerGUI:
             return self.generator.combine(ground, crater)
         
         elif scene_type == 'mixed':
-            ground = self.generator.flat_ground(num_points=self.num_ground_points)
+            # Generate ground with hole for crater
+            ground = self.generator.flat_ground_with_crater_hole(
+                num_points=self.num_ground_points,
+                crater_center=(-0.5, -0.5),
+                crater_diameter=1.2
+            )
             rock = self.generator.rock(
                 width=0.35, depth=0.35, 
                 height=self.rock_height,
@@ -473,6 +575,23 @@ class TestVisualizerGUI:
             start_time = time.time()
             render_dict = process_frame(pcd, self.config, parallel=True, verbose=False)
             proc_time = time.time() - start_time
+            
+            # Debug output
+            print(f"\n{'='*50}")
+            print(f"DEBUG: Scene '{self.current_scene}' - Frame #{self.frame_count + 1}")
+            print(f"{'='*50}")
+            print(f"Input points:    {len(pcd.points)}")
+            print(f"Ground points:   {len(render_dict['ground_points'])}")
+            print(f"Noise points:    {len(render_dict['noise_points'])}")
+            print(f"Bounding boxes:  {len(render_dict['bounding_boxes'])}")
+            for bbox in render_dict['bounding_boxes']:
+                extent = bbox['extent']
+                print(f"  - {bbox['type'].upper()}: {extent[0]:.2f}×{extent[1]:.2f}×{extent[2]:.2f}m")
+            print(f"Pipeline params: RANSAC={self.config['ransac']['distance_threshold']*100:.1f}cm, "
+                  f"DBSCAN eps={self.config['dbscan']['eps']*100:.1f}cm, "
+                  f"min_pts={self.config['dbscan']['min_points']}, "
+                  f"depth_thresh={self.config['thresholds']['depth_threshold']*100:.1f}cm")
+            print(f"{'='*50}\n")
             
             self.current_render_dict = render_dict
             self.frame_count += 1
@@ -544,7 +663,7 @@ class TestVisualizerGUI:
             title = f"Test Scene: {self.current_scene.upper()}\n"
             title += f"Hazards: {summary['total_hazards']} | "
             title += f"Rocks: {summary['num_rock_hazards']} | "
-            title += f"Craters: {int(summary['crater_detected'])} | "
+            title += f"Craters: {summary.get('num_crater_hazards', int(summary['crater_detected']))} | "
             title += f"Slope: {summary['slope_angle_deg']:.1f}°"
             ax.set_title(title, fontsize=12, fontweight='bold')
             
@@ -650,7 +769,7 @@ class TestVisualizerGUI:
         info_text += f"─" * 25 + "\n"
         info_text += f"Total Hazards: {summary['total_hazards']}\n"
         info_text += f"  Rock Hazards:   {summary['num_rock_hazards']}\n"
-        info_text += f"  Crater Hazards: {int(summary['crater_detected'])}\n"
+        info_text += f"  Crater Hazards: {summary.get('num_crater_hazards', int(summary['crater_detected']))}\n"
         info_text += f"  Slope Hazard:   {'YES' if summary['slope_hazard'] else 'NO'}\n"
         info_text += f"Slope Angle:   {summary['slope_angle_deg']:.1f}°\n"
         info_text += f"─" * 25 + "\n"

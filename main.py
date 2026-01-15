@@ -247,7 +247,7 @@ Examples:
         print(f"Total hazards detected: {render_dict['hazard_summary']['total_hazards']}")
         print(f"  - Slope hazards: {int(render_dict['hazard_summary']['slope_hazard'])} "
               f"({render_dict['hazard_summary']['slope_angle_deg']:.1f}°)")
-        print(f"  - Crater hazards: {int(render_dict['hazard_summary']['crater_detected'])}")
+        print(f"  - Crater hazards: {render_dict['hazard_summary'].get('num_crater_hazards', int(render_dict['hazard_summary']['crater_detected']))}")
         print(f"  - Rock hazards: {render_dict['hazard_summary']['num_rock_hazards']}")
         print(f"\nRender dictionary ready with:")
         print(f"  - {len(render_dict['ground_points'])} ground points")

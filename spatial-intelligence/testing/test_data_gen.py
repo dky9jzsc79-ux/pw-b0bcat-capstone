@@ -146,33 +146,38 @@ class PointCloudGenerator:
         cx, cy, cz = center
         
         # Generate points on all 6 faces of the cuboid
-        points_per_face = num_points // 6
+        # Ensure each face has enough points for DBSCAN clustering
+        points_per_face = max(num_points // 6, 30)  # At least 30 points per face
         all_points = []
         
-        # Top face (Z = cz + height)
+        # Rock sits ON TOP of ground, so base is slightly above ground to avoid RANSAC absorption
+        # Add 5cm offset above ground to ensure clear separation from ground plane
+        rock_base_z = cz + 0.05  # 5cm above ground (RANSAC threshold is 2cm)
+        
+        # Top face (Z = rock_base_z + height)
         x = np.random.uniform(cx - width/2, cx + width/2, points_per_face)
         y = np.random.uniform(cy - depth/2, cy + depth/2, points_per_face)
-        z = np.full(points_per_face, cz + height) + np.random.normal(0, noise_stddev, points_per_face)
+        z = np.full(points_per_face, rock_base_z + height) + np.random.normal(0, noise_stddev, points_per_face)
         all_points.append(np.column_stack([x, y, z]))
         
         # Front/back faces (Y = cy ± depth/2)
         for y_offset in [-depth/2, depth/2]:
             x = np.random.uniform(cx - width/2, cx + width/2, points_per_face)
             y = np.full(points_per_face, cy + y_offset) + np.random.normal(0, noise_stddev, points_per_face)
-            z = np.random.uniform(cz, cz + height, points_per_face)
+            z = np.random.uniform(rock_base_z, rock_base_z + height, points_per_face)
             all_points.append(np.column_stack([x, y, z]))
         
         # Left/right faces (X = cx ± width/2)
         for x_offset in [-width/2, width/2]:
             x = np.full(points_per_face, cx + x_offset) + np.random.normal(0, noise_stddev, points_per_face)
             y = np.random.uniform(cy - depth/2, cy + depth/2, points_per_face)
-            z = np.random.uniform(cz, cz + height, points_per_face)
+            z = np.random.uniform(rock_base_z, rock_base_z + height, points_per_face)
             all_points.append(np.column_stack([x, y, z]))
         
-        # Bottom edge points (to connect to ground)
+        # Bottom face (rock base - clearly above ground)
         x = np.random.uniform(cx - width/2, cx + width/2, points_per_face)
         y = np.random.uniform(cy - depth/2, cy + depth/2, points_per_face)
-        z = np.full(points_per_face, cz) + np.random.normal(0, noise_stddev, points_per_face)
+        z = np.full(points_per_face, rock_base_z) + np.random.normal(0, noise_stddev, points_per_face)
         all_points.append(np.column_stack([x, y, z]))
         
         points = np.vstack(all_points)
@@ -188,17 +193,21 @@ class PointCloudGenerator:
                num_points: int = 200,
                shape: str = 'gaussian') -> o3d.geometry.PointCloud:
         """
-        Generate a crater (negative hazard) as a depression in the ground.
+        Generate a crater (negative hazard) as a depression below the ground plane.
+        
+        Simulates radar detection: generates points on the INNER WALLS of the crater
+        below the ground plane. These are partial measurements that radar would detect
+        as it scans into the crater depression.
         
         Args:
             diameter: Crater diameter in meters
             depth: Maximum depth below ground_z in meters
-            center: (x, y, z) center of crater. If None, uses (0, 0, ground_z)
-            num_points: Number of points to generate
+            center: (x, y, z) center of crater at ground level. If None, uses (0, 0, ground_z)
+            num_points: Number of points to generate on crater walls
             shape: 'gaussian' for inverted Gaussian, 'spherical' for spherical cap
         
         Returns:
-            Open3D PointCloud of crater points (below ground level)
+            Open3D PointCloud of crater wall points (all below ground level)
         """
         if center is None:
             center = (0.0, 0.0, self.ground_z)
@@ -206,30 +215,87 @@ class PointCloudGenerator:
         cx, cy, cz = center
         radius = diameter / 2
         
-        # Generate points within the crater radius
-        # Use polar coordinates for uniform distribution
-        r = np.sqrt(np.random.uniform(0, 1, num_points)) * radius
+        # Generate points on the crater walls (inner surface below ground)
+        # Use polar coordinates - sample more densely towards center where crater is deeper
+        r = np.sqrt(np.random.uniform(0.1, 1, num_points)) * radius  # Avoid exact center
         theta = np.random.uniform(0, 2 * np.pi, num_points)
         
         x = cx + r * np.cos(theta)
         y = cy + r * np.sin(theta)
         
-        # Calculate Z based on shape
+        # Calculate crater profile (Z depth at each radial distance)
         normalized_r = r / radius  # 0 at center, 1 at edge
         
         if shape == 'gaussian':
             # Inverted Gaussian: deepest at center, ground level at edges
-            # z = cz - depth * exp(-3 * r^2)
-            z = cz - depth * np.exp(-3 * normalized_r**2)
+            crater_floor_z = cz - depth * np.exp(-3 * normalized_r**2)
         elif shape == 'spherical':
-            # Spherical cap: z = cz - depth * sqrt(1 - (r/radius)^2)
-            z = cz - depth * np.sqrt(np.maximum(0, 1 - normalized_r**2))
+            # Spherical cap
+            crater_floor_z = cz - depth * np.sqrt(np.maximum(0, 1 - normalized_r**2))
         else:
             # Linear cone
-            z = cz - depth * (1 - normalized_r)
+            crater_floor_z = cz - depth * (1 - normalized_r)
+        
+        # Generate points on the crater walls BETWEEN ground level and crater floor
+        # This simulates radar detecting the inner walls of the crater
+        # Points are distributed mostly near the crater floor to avoid RANSAC absorption
+        # Use quadratic distribution to concentrate points lower in the crater
+        wall_fraction = np.random.uniform(0.0, 0.7, num_points) ** 2  # Squared to bias toward floor
+        z = crater_floor_z + wall_fraction * (cz - crater_floor_z)  # Full range from floor to ground
+        
+        # Ensure ALL points are strictly below ground level by at least 5cm to avoid RANSAC
+        z = np.minimum(z, cz - 0.05)  # At least 5cm below ground (RANSAC threshold is 2cm)
         
         # Add small noise
         z += np.random.normal(0, 0.002, num_points)
+        
+        points = np.column_stack([x, y, z])
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+    
+    def flat_ground_with_crater_hole(self,
+                                     num_points: int = 1000,
+                                     crater_center: Tuple[float, float] = (0.0, 0.0),
+                                     crater_diameter: float = 1.2,
+                                     extent_x: float = 2.0,
+                                     extent_y: float = 2.0,
+                                     noise_stddev: float = 0.005) -> o3d.geometry.PointCloud:
+        """
+        Generate flat ground with a circular hole where a crater would be.
+        
+        This creates realistic ground data where radar doesn't see ground points
+        in the crater area (because radar sees the crater walls instead).
+        
+        Args:
+            num_points: Target number of ground points (actual may be less due to hole)
+            crater_center: (x, y) center of crater hole
+            crater_diameter: Diameter of the hole
+            extent_x: Half-width in X direction (meters)
+            extent_y: Half-width in Y direction (meters)
+            noise_stddev: Gaussian noise stddev for Z variation
+        
+        Returns:
+            Open3D PointCloud of flat ground with crater hole
+        """
+        crater_radius = crater_diameter / 2
+        cx, cy = crater_center
+        
+        # Generate more points than needed, then filter
+        oversample = int(num_points * 1.5)
+        x = np.random.uniform(-extent_x, extent_x, oversample)
+        y = np.random.uniform(-extent_y, extent_y, oversample)
+        
+        # Calculate distance from crater center
+        dist_from_crater = np.sqrt((x - cx)**2 + (y - cy)**2)
+        
+        # Keep only points OUTSIDE the crater radius
+        outside_crater = dist_from_crater > crater_radius
+        x = x[outside_crater][:num_points]
+        y = y[outside_crater][:num_points]
+        
+        z = np.full(len(x), self.ground_z) + np.random.normal(0, noise_stddev, len(x))
         
         points = np.column_stack([x, y, z])
         
@@ -273,7 +339,7 @@ class PointCloudGenerator:
         """
         Generate small clusters ("pebbles") below the minimum hazard threshold.
         
-        Per TDC-86 spec, hazards < 20cm should be filtered out.
+        Per spec, hazards < 20cm should be filtered out.
         This generates clusters of 3-4cm size.
         
         Args:
@@ -508,12 +574,22 @@ def generate_test_scene(scene_type: str, **kwargs) -> o3d.geometry.PointCloud:
         return gen.combine(ground, rock)
     
     elif scene_type == 'crater':
-        ground = gen.flat_ground(num_points=800)
+        # Use ground with hole + crater walls for realistic radar simulation
+        ground = gen.flat_ground_with_crater_hole(
+            num_points=800,
+            crater_center=(0.0, 0.0),
+            crater_diameter=1.2
+        )
         crater = gen.crater(diameter=1.2, depth=0.35, num_points=200)
         return gen.combine(ground, crater)
     
     elif scene_type == 'mixed':
-        ground = gen.flat_ground(num_points=800)
+        # Ground with crater hole
+        ground = gen.flat_ground_with_crater_hole(
+            num_points=800,
+            crater_center=(-0.5, -0.5),
+            crater_diameter=1.2
+        )
         rock = gen.rock(num_points=70, center=(0.5, 0.5, gen.ground_z))
         crater = gen.crater(num_points=50, center=(-0.5, -0.5, gen.ground_z))
         return gen.combine(ground, rock, crater)

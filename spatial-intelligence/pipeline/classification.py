@@ -11,6 +11,7 @@ Detection Thresholds (TDC-86 spec):
 """
 
 import numpy as np
+from scipy.ndimage import label, find_objects
 
 
 def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, grid_metadata, config, verbose=True):
@@ -66,18 +67,82 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
     # ========== Crater Detection ==========
     
     crater_threshold_m = config['thresholds']['depth_threshold']
-    crater_detected = np.any(depth_map_array > crater_threshold_m)
-    max_crater_depth = np.max(depth_map_array)
+    min_hazard_size = config['thresholds'].get('min_hazard_size', 0.20)
+    
+    # Reshape depth map to 2D for connected component analysis
+    depth_map_2d = depth_map_array.reshape((grid_y_size, grid_x_size))
+    
+    # Create binary mask of cells exceeding depth threshold
+    crater_mask = depth_map_2d > crater_threshold_m
+    
+    # Find connected components (separate crater regions)
+    labeled_craters, num_crater_regions = label(crater_mask)
     
     if verbose:
         print(f"  Crater Detection:")
         print(f"    Depth threshold: {crater_threshold_m}m")
-        print(f"    Max depth found: {max_crater_depth:.3f}m")
-        print(f"    Crater hazard detected: {crater_detected}")
+        print(f"    Max depth found: {np.max(depth_map_2d):.3f}m")
+        print(f"    Connected crater regions found: {num_crater_regions}")
+    
+    # Analyze each crater region
+    crater_regions = []
+    crater_slices = find_objects(labeled_craters)
+    
+    for region_idx, slices in enumerate(crater_slices):
+        if slices is None:
+            continue
         
-        if crater_detected:
-            crater_cells = np.sum(depth_map_array > crater_threshold_m)
-            print(f"    Hazardous cells: {crater_cells} exceeding threshold")
+        region_label = region_idx + 1  # Labels are 1-indexed
+        region_mask = labeled_craters == region_label
+        
+        # Get grid coordinates of this crater region
+        y_indices, x_indices = np.where(region_mask)
+        
+        # Compute region extent in grid cells
+        grid_x_min, grid_x_max = x_indices.min(), x_indices.max()
+        grid_y_min, grid_y_max = y_indices.min(), y_indices.max()
+        
+        # Compute physical dimensions
+        width_m = (grid_x_max - grid_x_min + 1) * voxel_size
+        height_m = (grid_y_max - grid_y_min + 1) * voxel_size
+        diameter_m = max(width_m, height_m)
+        
+        # Get max depth within this region
+        region_depths = depth_map_2d[region_mask]
+        max_depth = np.max(region_depths)
+        
+        # Find location of max depth within region
+        max_depth_idx = np.argmax(region_depths)
+        max_depth_y = y_indices[max_depth_idx]
+        max_depth_x = x_indices[max_depth_idx]
+        
+        # Filter by minimum hazard size (20cm diameter)
+        if diameter_m >= min_hazard_size:
+            crater_regions.append({
+                'label': region_label,
+                'grid_x_min': int(grid_x_min),
+                'grid_x_max': int(grid_x_max),
+                'grid_y_min': int(grid_y_min),
+                'grid_y_max': int(grid_y_max),
+                'max_depth_x': int(max_depth_x),
+                'max_depth_y': int(max_depth_y),
+                'width_m': width_m,
+                'height_m': height_m,
+                'diameter_m': diameter_m,
+                'max_depth': max_depth,
+                'num_cells': len(x_indices)
+            })
+            
+            if verbose:
+                print(f"    Crater {region_label}: {width_m:.2f}×{height_m:.2f}m, depth={max_depth:.3f}m, cells={len(x_indices)}")
+        else:
+            if verbose:
+                print(f"    Crater {region_label}: FILTERED (diameter {diameter_m:.2f}m < {min_hazard_size}m minimum)")
+    
+    crater_detected = len(crater_regions) > 0
+    
+    if verbose:
+        print(f"    Crater hazards detected: {len(crater_regions)}")
     
     # ========== Rock Detection ==========
     
@@ -134,42 +199,60 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
             'color': [1.0, 0.0, 0.0]  # RGB red
         })
     
-    # Add crater bounding box (orange) if detected
-    if crater_detected:
-        # Convert grid coordinates to world coordinates (center of voxel)
-        crater_world_x = min_bound[0] + (crater_grid_x + 0.5) * voxel_size
-        crater_world_y = min_bound[1] + (crater_grid_y + 0.5) * voxel_size
+    # Add crater bounding boxes (orange) for each detected crater region
+    for crater in crater_regions:
+        # Convert grid coordinates to world coordinates
+        # Use the full extent of the crater region
+        crater_world_x_min = min_bound[0] + crater['grid_x_min'] * voxel_size
+        crater_world_x_max = min_bound[0] + (crater['grid_x_max'] + 1) * voxel_size
+        crater_world_y_min = min_bound[1] + crater['grid_y_min'] * voxel_size
+        crater_world_y_max = min_bound[1] + (crater['grid_y_max'] + 1) * voxel_size
         
-        # Get the Z coordinate from the height map at this location
-        crater_world_z = height_map_2d[crater_grid_y, crater_grid_x] if not np.isnan(height_map_2d[crater_grid_y, crater_grid_x]) else min_bound[2]
+        # Get the Z coordinate from the height map at the max depth location
+        crater_z = height_map_2d[crater['max_depth_y'], crater['max_depth_x']]
+        if np.isnan(crater_z):
+            crater_z = min_bound[2]
         
-        # Create a bounding box around the crater area
-        crater_size = hazard_width
-        crater_depth = max_crater_depth
-        
-        crater_min_bound = [crater_world_x - crater_size/2, crater_world_y - crater_size/2, crater_world_z - crater_depth]
-        crater_max_bound = [crater_world_x + crater_size/2, crater_world_y + crater_size/2, crater_world_z]
-        crater_center = [crater_world_x, crater_world_y, crater_world_z - crater_depth/2]
+        # Bounding box extends from crater bottom to surface
+        crater_min_bound = [
+            crater_world_x_min, 
+            crater_world_y_min, 
+            crater_z - crater['max_depth']
+        ]
+        crater_max_bound = [
+            crater_world_x_max, 
+            crater_world_y_max, 
+            crater_z
+        ]
+        crater_center = [
+            (crater_world_x_min + crater_world_x_max) / 2,
+            (crater_world_y_min + crater_world_y_max) / 2,
+            crater_z - crater['max_depth'] / 2
+        ]
         
         bounding_box_list.append({
             'type': 'crater',
             'min_bound': crater_min_bound,
             'max_bound': crater_max_bound,
             'center': crater_center,
-            'extent': [crater_size, crater_size, crater_depth],
-            'depth': crater_depth,
-            'grid_location': [int(crater_grid_x), int(crater_grid_y)],
+            'extent': [crater['width_m'], crater['height_m'], crater['max_depth']],
+            'depth': crater['max_depth'],
+            'diameter': crater['diameter_m'],
+            'grid_location': [crater['max_depth_x'], crater['max_depth_y']],
+            'num_cells': crater['num_cells'],
             'color': [1.0, 0.5, 0.0]  # RGB orange
         })
     
     # ========== Hazard Summary ==========
     
-    hazard_count = int(slope_hazard) + int(crater_detected) + len(rock_clusters)
+    num_crater_hazards = len(crater_regions)
+    hazard_count = int(slope_hazard) + num_crater_hazards + len(rock_clusters)
     
     hazard_summary = {
         'slope_hazard': bool(slope_hazard),
         'slope_angle_deg': float(slope_angle_deg),
         'crater_detected': bool(crater_detected),
+        'num_crater_hazards': num_crater_hazards,
         'num_rock_hazards': len(rock_clusters),
         'total_hazards': hazard_count
     }
@@ -177,7 +260,7 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
     if verbose:
         print(f"  ✓ Stage 5 complete: {hazard_count} total hazards classified")
         print(f"    - Slope hazards: {int(slope_hazard)}")
-        print(f"    - Crater hazards: {int(crater_detected)}")
+        print(f"    - Crater hazards: {num_crater_hazards}")
         print(f"    - Rock hazards: {len(rock_clusters)}")
     
     return bounding_box_list, hazard_summary

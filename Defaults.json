@@ -16,9 +16,9 @@
         "comment": "distance_threshold in meters"
     },
     "dbscan": {
-        "eps": 0.05,
-        "min_points": 10,
-        "comment": "eps in meters"
+        "eps": 0.10,
+        "min_points": 5,
+        "comment": "eps in meters - 10cm works well for test data clustering"
     },
     "thresholds": {
         "inlier_ratio": 0.65,

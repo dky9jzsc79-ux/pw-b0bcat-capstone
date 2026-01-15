@@ -105,7 +105,7 @@ def create_visualization_figure(render_dict, config=None, figsize=(12, 10)):
     # Create title with hazard summary
     slope_status = 'HAZARDOUS' if hazard_summary['slope_hazard'] else 'SAFE'
     slope_angle = hazard_summary['slope_angle_deg']
-    num_craters = int(hazard_summary['crater_detected'])
+    num_craters = hazard_summary.get('num_crater_hazards', int(hazard_summary['crater_detected']))
     num_rocks = hazard_summary['num_rock_hazards']
     total_hazards = hazard_summary['total_hazards']
     
