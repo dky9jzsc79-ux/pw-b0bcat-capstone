@@ -4,21 +4,29 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Virtual Environment
+# Virtual Environments
 venv/
 venv-open3d/
-venv-mac
+venv-mac/
 
 # Local logs
 *.log
 
-# Reads in Defaults, stores status of interface after runtime
-params.json
-
-# Ignore all Jupyter Notebook files
-*.ipynb
+# Test artifacts
+test_visualization.png
+test_*.png
 
 # Ignore the notebook checkpoints folder
 .ipynb_checkpoints/
 
 .vscode/
+
+# LLM-related files
+GEMINI.md
+.github/
+
+# hide mac os finder attributes
+.DS_Store
+
+# User-specific parameters
+Parameters.json

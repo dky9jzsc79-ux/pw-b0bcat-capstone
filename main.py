@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""
+Main pipeline orchestrator for PointCloud hazard detection.
+
+Supports:
+1. Sequential execution of all pipeline stages.
+2. Interface integration with GUI parameter control and 3D visualization.
+3. Threading, parallel execution, and continuous streaming mode.
+"""
+
+import argparse
+import sys
+import traceback
+import open3d as o3d
+from pathlib import Path
+
+# Import pipeline modules
+from pipeline.config_loader import load_config
+from pipeline.ground_plane import GroundPlaneReliabilityError
+from pipeline.manager import process_frame
+from pipeline.runners import run_continuous_mode, run_continuous_mode_with_gui
+
+
+def main():
+    """
+    Main entry point for the pipeline.
+    
+    Loads configuration, reads test data, executes pipeline, and displays results.
+    Optionally launches GUI parameter control and/or 3D visualization.
+    """
+    
+    # Parse command-line arguments
+    parser = argparse.ArgumentParser(
+        description='PointCloud Hazard Detection Pipeline',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  # Single-frame modes
+  python main.py                     # Run pipeline with console output only
+  python main.py --visualize         # Run pipeline and show 3D visualization
+  python main.py --gui               # Run pipeline and launch parameter GUI
+  python main.py --integrated        # Run pipeline with integrated GUI (recommended)
+  
+  # Continuous streaming mode
+  python main.py --continuous --frames 100    # Process 100 frames at 4Hz (console)
+  python main.py --continuous --rate 10       # Process at 10Hz (stress test)
+  
+  # Streaming with real-time GUI - Infinite Mode!
+  python main.py --continuous-gui --infinite --rate 4.0    # Run forever with live visualization
+  python main.py --continuous-gui --frames 0 --rate 4.0    # Alternative: --frames 0 = infinite
+  python main.py --continuous-gui --frames 50 --rate 4.0   # Limited run with live visualization
+  python main.py --continuous-gui --infinite --rate 10.0   # High-speed infinite mode
+        """
+    )
+    parser.add_argument(
+        '--gui',
+        action='store_true',
+        help='Launch GUI parameter control window (updates Parameters.json in real-time)'
+    )
+    parser.add_argument(
+        '--visualize',
+        action='store_true',
+        help='Display 3D visualization of pipeline results'
+    )
+    parser.add_argument(
+        '--integrated',
+        action='store_true',
+        help='Launch integrated GUI with embedded visualization and parameter controls'
+    )
+    parser.add_argument(
+        '--continuous',
+        action='store_true',
+        help='Run in continuous streaming mode with producer/consumer pattern'
+    )
+    parser.add_argument(
+        '--continuous-gui',
+        action='store_true',
+        help='Run continuous streaming with real-time GUI visualization'
+    )
+    parser.add_argument(
+        '--frames',
+        type=int,
+        default=100,
+        help='Maximum frames to process in continuous mode (default: 100, 0=infinite)'
+    )
+    parser.add_argument(
+        '--infinite',
+        action='store_true',
+        help='Run continuous mode infinitely until stopped (same as --frames 0)'
+    )
+    parser.add_argument(
+        '--rate',
+        type=float,
+        default=4.0,
+        help='Target frame rate for continuous mode in Hz (default: 4.0)'
+    )
+    parser.add_argument(
+        '--sequential',
+        action='store_true',
+        help='Disable parallel execution (use sequential Stages 3 & 4)'
+    )
+    
+    args = parser.parse_args()
+    
+    print("PointCloud Hazard Detection Pipeline")
+    print("="*60)
+    
+    # Load test data path
+    test_data_path = Path(__file__).parent / 'golden_test_data.pcd'
+    if not test_data_path.exists():
+        test_data_path = Path(__file__).parent / 'pipeline' / 'golden_test_data.pcd'
+    
+    if not test_data_path.exists():
+        print(f"❌ ERROR: Test data not found")
+        print("Please ensure golden_test_data.pcd exists in the project directory.")
+        return 1
+    
+    # Continuous streaming mode with real-time GUI
+    if args.continuous_gui:
+        try:
+            # Determine max_frames (None for infinite)
+            max_frames = None if (args.infinite or args.frames == 0) else args.frames
+            
+            run_continuous_mode_with_gui(
+                pcd_path=test_data_path,
+                frame_rate=args.rate,
+                max_frames=max_frames,
+                parallel=not args.sequential,
+                config_reload_interval=5.0
+            )
+            return 0
+        except KeyboardInterrupt:
+            print("\nShutdown complete")
+            return 0
+        except Exception as e:
+            print(f"❌ Continuous GUI mode error: {e}")
+            traceback.print_exc()
+            return 1
+    
+    # Continuous streaming mode (console only)
+    if args.continuous:
+        try:
+            # Determine max_frames (None for infinite)
+            max_frames = None if (args.infinite or args.frames == 0) else args.frames
+            
+            run_continuous_mode(
+                pcd_path=test_data_path,
+                frame_rate=args.rate,
+                max_frames=max_frames,
+                parallel=not args.sequential,
+                config_reload_interval=5.0
+            )
+            return 0
+        except KeyboardInterrupt:
+            print("\nShutdown complete")
+            return 0
+        except Exception as e:
+            print(f"❌ Continuous mode error: {e}")
+            traceback.print_exc()
+            return 1
+    
+    # Single-frame processing mode
+    print("\nLoading configuration...")
+    config = load_config()
+    print("✓ Configuration loaded")
+    
+    print("\nLoading test data...")
+    pcd_frame = o3d.io.read_point_cloud(str(test_data_path))
+    print(f"✓ Loaded PointCloud with {len(pcd_frame.points)} points from {test_data_path.name}")
+    
+    # Execute pipeline (with parallel execution unless --sequential specified)
+    try:
+        parallel = not args.sequential
+        render_dict = process_frame(pcd_frame, config, parallel=parallel)
+        
+        # Display summary
+        print("\n" + "="*60)
+        print("PIPELINE RESULTS SUMMARY")
+        print("="*60)
+        print(f"Total hazards detected: {render_dict['hazard_summary']['total_hazards']}")
+        print(f"  - Slope hazards: {int(render_dict['hazard_summary']['slope_hazard'])} "
+              f"({render_dict['hazard_summary']['slope_angle_deg']:.1f}°)")
+        print(f"  - Crater hazards: {int(render_dict['hazard_summary']['crater_detected'])}")
+        print(f"  - Rock hazards: {render_dict['hazard_summary']['num_rock_hazards']}")
+        print(f"\nRender dictionary ready with:")
+        print(f"  - {len(render_dict['ground_points'])} ground points")
+        print(f"  - {len(render_dict['noise_points'])} noise points")
+        print(f"  - {len(render_dict['bounding_boxes'])} bounding boxes")
+        print("\n✓ Pipeline execution successful!")
+        
+        # Launch integrated GUI if requested
+        if args.integrated:
+            print("\n" + "="*60)
+            print("Launching integrated GUI...")
+            print("="*60)
+            print("Features:")
+            print("  • 3D visualization with interactive controls")
+            print("  • Real-time parameter adjustment")
+            print("  • Hazard summary display")
+            print("  • Close window and re-run main.py to see updated results")
+            print("="*60)
+            try:
+                from interface.integrated_gui import launch_integrated_gui
+                launch_integrated_gui(render_dict, config)
+                print("\n✓ Integrated GUI closed")
+            except ImportError as e:
+                print(f"⚠ Warning: Could not launch integrated GUI: {e}")
+                print("  Make sure matplotlib and tkinter are installed.")
+            except Exception as e:
+                print(f"⚠ Warning: Integrated GUI error: {e}")
+                traceback.print_exc()
+            return 0
+        
+        # Check for incompatible options on macOS
+        if args.visualize and args.gui:
+            print("\n" + "="*60)
+            print("⚠ WARNING: --gui and --visualize together may be unstable on macOS")
+            print("="*60)
+            print("\nRecommended workflows:")
+            print("  1. View results first:  python main.py --visualize")
+            print("  2. Adjust parameters:   python main.py --gui")
+            print("  3. Re-run with new parameters")
+            print("\nContinuing with visualization only...")
+            print("(Run separately with --gui to adjust parameters)")
+            args.gui = False  # Disable GUI when both requested
+        
+        # Launch 3D visualization if requested
+        if args.visualize:
+            print("\nLaunching 3D visualization...")
+            try:
+                from interface.visualization import launch_visualization
+                launch_visualization(render_dict, config)
+                print("✓ Visualization window closed")
+            except ImportError as e:
+                print(f"⚠ Warning: Could not launch visualization: {e}")
+                print("  Make sure matplotlib is installed.")
+            except Exception as e:
+                print(f"⚠ Warning: Visualization error: {e}")
+        
+        # Launch GUI on main thread if requested (macOS requirement)
+        # Note: GUI must run on main thread on macOS, so this blocks until GUI closes
+        if args.gui:
+            print("\n" + "="*60)
+            print("Launching parameter control GUI on main thread...")
+            print("Modify parameters in GUI window (changes saved to Parameters.json)")
+            print("Close GUI window to exit.")
+            print("="*60)
+            try:
+                from interface.interface import main as gui_main
+                gui_main()  # Blocks until GUI window is closed
+                print("\n✓ Parameter GUI closed")
+            except ImportError as e:
+                print(f"⚠ Warning: Could not launch GUI: {e}")
+            except KeyboardInterrupt:
+                print("\n\nShutdown requested... exiting")
+        
+        return 0
+        
+    except GroundPlaneReliabilityError as e:
+        print(f"\n❌ Pipeline aborted: {e}")
+        print("Frame skipped due to unreliable ground plane segmentation.")
+        return 1
+    
+    except Exception as e:
+        print(f"\n❌ Pipeline error: {e}")
+        traceback.print_exc()
+        return 1
+
+
+if __name__ == "__main__":
+    exit(main())
