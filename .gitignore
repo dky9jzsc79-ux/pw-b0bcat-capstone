@@ -7,6 +7,7 @@ __pycache__/
 # Virtual Environment
 venv/
 venv-open3d/
+venv-mac
 
 # Local logs
 *.log
@@ -19,3 +20,5 @@ params.json
 
 # Ignore the notebook checkpoints folder
 .ipynb_checkpoints/
+
+.vscode/
