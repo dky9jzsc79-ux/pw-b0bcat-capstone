@@ -14,7 +14,7 @@
 #    - Required Python packages installed
 #
 # 2. Install dependencies:
-#    $ pip install pyserial numpy
+#    $ pip install pyserial numpy openpyxl
 #
 # 3. Ensure the following files are in the same directory:
 #    - read_tlv_terminal.py (this file)
@@ -23,11 +23,16 @@
 #    You can change the configuration file by updating the configFileName variable in the script.
 #
 # 4. Check your serial port names:
-#    $ ls /dev/ttyACM*
+#    $ ls /dev/ttyUSB*
 #    Update CLIport and Dataport in serialConfig() if needed.
 #
 # 5. Run the script:
-#    $ python3 read_tlv_terminal.py
+#    $ python3 read_tlv_terminal.py              # Basic mode - print detected objects
+#    $ python3 read_tlv_terminal.py --log        # Log all data to XLS file
+#    $ python3 read_tlv_terminal.py --raw        # Print raw TLV byte data (hex dump)
+#    $ python3 read_tlv_terminal.py --log --raw  # Both logging and raw output
+#    $ python3 read_tlv_terminal.py --stop       # Stop sensor without reading
+#    $ python3 read_tlv_terminal.py --help       # Show help message
 #
 # 6. To stop the script:
 #    Press Ctrl+C
@@ -37,10 +42,24 @@
 import serial
 import time
 import numpy as np
+from datetime import datetime
 from parser_mmw_demo import parser_one_mmw_demo_output_packet
+
+try:
+    from openpyxl import Workbook
+    OPENPYXL_AVAILABLE = True
+except ImportError:
+    OPENPYXL_AVAILABLE = False
 
 # Change the configuration file name
 configFileName = 'profile_2026_01_24T01_43_13_860.cfg'
+
+# Global logging state
+xls_workbook = None
+xls_worksheet = None
+xls_filename = None
+xls_row = 2  # Start after header row
+raw_tlv_enabled = False
 
 # Constants
 maxBufferSize = 2**15
@@ -82,6 +101,86 @@ def stopSensor():
         print("Sensor stopped.")
     except serial.SerialException as e:
         print(f"Error stopping sensor: {e}")
+
+def initXlsLogging():
+    """Initialize XLS file for logging detected objects.
+    
+    Usage: python read_tlv_terminal.py --log
+    """
+    global xls_workbook, xls_worksheet, xls_filename, xls_row
+    
+    if not OPENPYXL_AVAILABLE:
+        print("Error: openpyxl not installed. Run: pip install openpyxl")
+        return False
+    
+    xls_filename = f"radar_log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    xls_workbook = Workbook()
+    xls_worksheet = xls_workbook.active
+    xls_worksheet.title = "Radar Data"
+    
+    # Write header row
+    headers = ['Timestamp', 'Frame', 'ObjIdx', 'X(m)', 'Y(m)', 'Z(m)', 'V(m/s)', 
+               'Range(m)', 'Azimuth(deg)', 'Elevation(deg)', 'SNR', 'Noise']
+    for col, header in enumerate(headers, 1):
+        xls_worksheet.cell(row=1, column=col, value=header)
+    
+    xls_row = 2
+    print(f"Logging to: {xls_filename}")
+    return True
+
+def logToXls(frameNum, numDetObj, detectedX_array, detectedY_array, detectedZ_array,
+             detectedV_array, detectedRange_array, detectedAzimuth_array,
+             detectedElevation_array, detectedSNR_array, detectedNoise_array):
+    """Log detected objects to XLS file."""
+    global xls_row
+    
+    if xls_worksheet is None:
+        return
+    
+    timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]
+    
+    for i in range(numDetObj):
+        xls_worksheet.cell(row=xls_row, column=1, value=timestamp)
+        xls_worksheet.cell(row=xls_row, column=2, value=frameNum)
+        xls_worksheet.cell(row=xls_row, column=3, value=i)
+        xls_worksheet.cell(row=xls_row, column=4, value=round(detectedX_array[i], 3))
+        xls_worksheet.cell(row=xls_row, column=5, value=round(detectedY_array[i], 3))
+        xls_worksheet.cell(row=xls_row, column=6, value=round(detectedZ_array[i], 3))
+        xls_worksheet.cell(row=xls_row, column=7, value=round(detectedV_array[i], 3))
+        xls_worksheet.cell(row=xls_row, column=8, value=round(detectedRange_array[i], 3))
+        xls_worksheet.cell(row=xls_row, column=9, value=round(detectedAzimuth_array[i], 2))
+        xls_worksheet.cell(row=xls_row, column=10, value=round(detectedElevation_array[i], 2))
+        xls_worksheet.cell(row=xls_row, column=11, value=int(detectedSNR_array[i]))
+        xls_worksheet.cell(row=xls_row, column=12, value=int(detectedNoise_array[i]))
+        xls_row += 1
+
+def saveXlsLog():
+    """Save and close the XLS log file."""
+    global xls_workbook, xls_filename
+    
+    if xls_workbook is not None:
+        xls_workbook.save(xls_filename)
+        print(f"Data saved to: {xls_filename}")
+
+def printRawTlv(byteBuffer, length):
+    """Print raw TLV byte data to terminal."""
+    if not raw_tlv_enabled or length == 0:
+        return
+    
+    print("\n" + "="*80)
+    print(f"RAW TLV DATA ({length} bytes):")
+    print("-"*80)
+    
+    # Print in hex format, 16 bytes per line
+    for i in range(0, min(length, 256), 16):  # Limit to first 256 bytes
+        hex_str = ' '.join(f'{byteBuffer[i+j]:02X}' for j in range(min(16, length-i)))
+        ascii_str = ''.join(chr(byteBuffer[i+j]) if 32 <= byteBuffer[i+j] < 127 else '.' 
+                           for j in range(min(16, length-i)))
+        print(f"{i:04X}: {hex_str:<48} {ascii_str}")
+    
+    if length > 256:
+        print(f"... ({length - 256} more bytes)")
+    print("-"*80)
 
 def parseConfigFile(configFileName):
     """Parse the configuration file to get radar parameters"""
@@ -205,6 +304,9 @@ def readAndParseData(Dataport, configParameters):
                     }
                     dataOK = 1
                     
+                    # Print raw TLV data if enabled
+                    printRawTlv(byteBuffer, totalPacketNumBytes)
+                    
                     # Print the detected objects to terminal
                     print("\n" + "="*80)
                     print(f"Frame: numDetObj = {numDetObj}, numTlv = {numTlv}, subFrame = {subFrameNumber}")
@@ -214,6 +316,12 @@ def readAndParseData(Dataport, configParameters):
                     
                     for i in range(numDetObj):
                         print(f"{i:<5} {detectedX_array[i]:<10.3f} {detectedY_array[i]:<10.3f} {detectedZ_array[i]:<10.3f} {detectedV_array[i]:<10.3f} {detectedRange_array[i]:<10.3f} {detectedAzimuth_array[i]:<12.2f} {detectedElevation_array[i]:<10.2f} {detectedSNR_array[i]:<8} {detectedNoise_array[i]:<8}")
+                    
+                    # Log to XLS if enabled
+                    logToXls(subFrameNumber, numDetObj, detectedX_array, detectedY_array,
+                             detectedZ_array, detectedV_array, detectedRange_array,
+                             detectedAzimuth_array, detectedElevation_array,
+                             detectedSNR_array, detectedNoise_array)
                 else:
                     print("Error parsing frame")
 
@@ -228,7 +336,15 @@ def readAndParseData(Dataport, configParameters):
 
     return dataOK, detObj
 
-def main():
+def main(enable_logging=False, enable_raw=False):
+    global raw_tlv_enabled
+    raw_tlv_enabled = enable_raw
+    
+    # Initialize XLS logging if requested
+    if enable_logging:
+        if not initXlsLogging():
+            return
+    
     # Configure the serial port
     CLIport, Dataport = serialConfig(configFileName)
 
@@ -237,6 +353,10 @@ def main():
     
     print("\n" + "="*80)
     print("IWR6843 Radar - TLV Terminal Reader")
+    if enable_logging:
+        print(f"Logging to XLS: ENABLED")
+    if enable_raw:
+        print(f"Raw TLV output: ENABLED")
     print("Press Ctrl+C to stop")
     print("="*80)
 
@@ -253,11 +373,25 @@ def main():
         CLIport.write(('sensorStop\n').encode())
         CLIport.close()
         Dataport.close()
+        saveXlsLog()
         print("Sensor stopped and ports closed.")
 
 if __name__ == "__main__":
     import sys
-    if len(sys.argv) > 1 and sys.argv[1] == '--stop':
+    
+    if '--help' in sys.argv or '-h' in sys.argv:
+        print("Usage: python read_tlv_terminal.py [OPTIONS]")
+        print("")
+        print("Options:")
+        print("  --stop    Stop the sensor without reading data")
+        print("  --log     Log all data to an XLS file (requires openpyxl)")
+        print("  --raw     Print raw TLV byte data to terminal")
+        print("  --help    Show this help message")
+        sys.exit(0)
+    
+    if '--stop' in sys.argv:
         stopSensor()
     else:
-        main()
+        enable_logging = '--log' in sys.argv
+        enable_raw = '--raw' in sys.argv
+        main(enable_logging=enable_logging, enable_raw=enable_raw)
