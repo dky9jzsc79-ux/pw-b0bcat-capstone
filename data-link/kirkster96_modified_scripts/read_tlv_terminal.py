@@ -52,9 +52,9 @@ word = [1, 2**8, 2**16, 2**24]
 def serialConfig(configFileName):
     """Configure the serial ports and send the config to the radar"""
     
-    # Raspberry Pi - uncomment these lines
-    CLIport = serial.Serial('/dev/ttyACM0', 115200)
-    Dataport = serial.Serial('/dev/ttyACM1', 921600)
+    # Raspberry Pi with CP2105 (Silicon Labs Dual UART Bridge)
+    CLIport = serial.Serial('/dev/ttyUSB0', 115200)
+    Dataport = serial.Serial('/dev/ttyUSB1', 921600)
     
     # Windows - comment out if using Raspberry Pi
     # CLIport = serial.Serial('COM6', 115200)
