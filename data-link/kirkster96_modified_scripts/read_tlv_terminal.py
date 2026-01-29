@@ -19,7 +19,8 @@
 # 3. Ensure the following files are in the same directory:
 #    - read_tlv_terminal.py (this file)
 #    - parser_mmw_demo.py (TLV parser module)
-#    - xwr68xxconfig.cfg (radar configuration file)
+#    - profile_2026_01_24T01_43_13_860.cfg (radar configuration file)
+#    You can change the configuration file by updating the configFileName variable in the script.
 #
 # 4. Check your serial port names:
 #    $ ls /dev/ttyACM*
@@ -39,7 +40,7 @@ import numpy as np
 from parser_mmw_demo import parser_one_mmw_demo_output_packet
 
 # Change the configuration file name
-configFileName = 'xwr68xxconfig.cfg'
+configFileName = 'profile_2026_01_24T01_43_13_860.cfg'
 
 # Constants
 maxBufferSize = 2**15
