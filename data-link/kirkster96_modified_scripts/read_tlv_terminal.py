@@ -69,6 +69,20 @@ def serialConfig(configFileName):
         
     return CLIport, Dataport
 
+def stopSensor():
+    """Stop the sensor without starting a read loop.
+    
+    Usage: python read_tlv_terminal.py --stop
+    """
+    try:
+        CLIport = serial.Serial('/dev/ttyUSB0', 115200)
+        CLIport.write(('sensorStop\n').encode())
+        time.sleep(0.1)
+        CLIport.close()
+        print("Sensor stopped.")
+    except serial.SerialException as e:
+        print(f"Error stopping sensor: {e}")
+
 def parseConfigFile(configFileName):
     """Parse the configuration file to get radar parameters"""
     configParameters = {}
@@ -242,4 +256,8 @@ def main():
         print("Sensor stopped and ports closed.")
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == '--stop':
+        stopSensor()
+    else:
+        main()
