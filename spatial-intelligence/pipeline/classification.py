@@ -47,7 +47,11 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
     voxel_size = grid_metadata['voxel_size']
     crater_grid_x = grid_metadata['crater_grid_x']
     crater_grid_y = grid_metadata['crater_grid_y']
+    ground_coverage_ratio = grid_metadata.get('ground_coverage_ratio', 1.0)
     
+    # Minimum ground coverage threshold for reliable crater detection
+    # Below 5% coverage, the data is too sparse to distinguish real craters from noise
+    min_coverage_for_crater = 0.05
     # ========== Slope Analysis ==========
     
     a, b, c, d = plane_equation
@@ -69,80 +73,97 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
     crater_threshold_m = config['thresholds']['depth_threshold']
     min_hazard_size = config['thresholds'].get('min_hazard_size', 0.20)
     
-    # Reshape depth map to 2D for connected component analysis
-    depth_map_2d = depth_map_array.reshape((grid_y_size, grid_x_size))
-    
-    # Create binary mask of cells exceeding depth threshold
-    crater_mask = depth_map_2d > crater_threshold_m
-    
-    # Find connected components (separate crater regions)
-    labeled_craters, num_crater_regions = label(crater_mask)
-    
-    if verbose:
-        print(f"  Crater Detection:")
-        print(f"    Depth threshold: {crater_threshold_m}m")
-        print(f"    Max depth found: {np.max(depth_map_2d):.3f}m")
-        print(f"    Connected crater regions found: {num_crater_regions}")
-    
-    # Analyze each crater region
+    # Check if ground coverage is sufficient for reliable crater detection
     crater_regions = []
-    crater_slices = find_objects(labeled_craters)
-    
-    for region_idx, slices in enumerate(crater_slices):
-        if slices is None:
-            continue
+    if ground_coverage_ratio < min_coverage_for_crater:
+        if verbose:
+            print(f"  Crater Detection:")
+            print(f"    SKIPPED: Ground coverage {ground_coverage_ratio*100:.1f}% < {min_coverage_for_crater*100:.0f}% minimum")
+            print(f"    (Data too sparse for reliable crater detection)")
+    else:
+        # Reshape depth map to 2D for connected component analysis
+        depth_map_2d = depth_map_array.reshape((grid_y_size, grid_x_size))
         
-        region_label = region_idx + 1  # Labels are 1-indexed
-        region_mask = labeled_craters == region_label
+        # Create binary mask of cells exceeding depth threshold
+        crater_mask = depth_map_2d > crater_threshold_m
         
-        # Get grid coordinates of this crater region
-        y_indices, x_indices = np.where(region_mask)
+        # Find connected components (separate crater regions)
+        labeled_craters, num_crater_regions = label(crater_mask)
         
-        # Compute region extent in grid cells
-        grid_x_min, grid_x_max = x_indices.min(), x_indices.max()
-        grid_y_min, grid_y_max = y_indices.min(), y_indices.max()
+        if verbose:
+            print(f"  Crater Detection:")
+            print(f"    Ground coverage: {ground_coverage_ratio*100:.1f}%")
+            print(f"    Depth threshold: {crater_threshold_m}m")
+            print(f"    Max depth found: {np.max(depth_map_2d):.3f}m")
+            print(f"    Connected crater regions found: {num_crater_regions}")
         
-        # Compute physical dimensions
-        width_m = (grid_x_max - grid_x_min + 1) * voxel_size
-        height_m = (grid_y_max - grid_y_min + 1) * voxel_size
-        diameter_m = max(width_m, height_m)
+        # Analyze each crater region
+        crater_slices = find_objects(labeled_craters)
         
-        # Get max depth within this region
-        region_depths = depth_map_2d[region_mask]
-        max_depth = np.max(region_depths)
-        
-        # Find location of max depth within region
-        max_depth_idx = np.argmax(region_depths)
-        max_depth_y = y_indices[max_depth_idx]
-        max_depth_x = x_indices[max_depth_idx]
-        
-        # Filter by minimum hazard size (20cm diameter)
-        if diameter_m >= min_hazard_size:
-            crater_regions.append({
-                'label': region_label,
-                'grid_x_min': int(grid_x_min),
-                'grid_x_max': int(grid_x_max),
-                'grid_y_min': int(grid_y_min),
-                'grid_y_max': int(grid_y_max),
-                'max_depth_x': int(max_depth_x),
-                'max_depth_y': int(max_depth_y),
-                'width_m': width_m,
-                'height_m': height_m,
-                'diameter_m': diameter_m,
-                'max_depth': max_depth,
-                'num_cells': len(x_indices)
-            })
+        for region_idx, slices in enumerate(crater_slices):
+            if slices is None:
+                continue
             
-            if verbose:
-                print(f"    Crater {region_label}: {width_m:.2f}×{height_m:.2f}m, depth={max_depth:.3f}m, cells={len(x_indices)}")
-        else:
-            if verbose:
-                print(f"    Crater {region_label}: FILTERED (diameter {diameter_m:.2f}m < {min_hazard_size}m minimum)")
+            region_label = region_idx + 1  # Labels are 1-indexed
+            region_mask = labeled_craters == region_label
+            
+            # Get grid coordinates of this crater region
+            y_indices, x_indices = np.where(region_mask)
+            
+            # Compute region extent in grid cells
+            grid_x_min, grid_x_max = x_indices.min(), x_indices.max()
+            grid_y_min, grid_y_max = y_indices.min(), y_indices.max()
+            
+            # Compute physical dimensions
+            width_m = (grid_x_max - grid_x_min + 1) * voxel_size
+            height_m = (grid_y_max - grid_y_min + 1) * voxel_size
+            diameter_m = max(width_m, height_m)
+            
+            # Get max depth within this region
+            region_depths = depth_map_2d[region_mask]
+            max_depth = np.max(region_depths)
+            
+            # Find location of max depth within region
+            max_depth_idx = np.argmax(region_depths)
+            max_depth_y = y_indices[max_depth_idx]
+            max_depth_x = x_indices[max_depth_idx]
+            
+            # Minimum cell count for valid crater (prevents noise artifacts)
+            # For 20cm minimum hazard at 4cm voxels: (0.20/0.04)^2 * π/4 ≈ 20 cells
+            min_cells_for_hazard = int((min_hazard_size / voxel_size) ** 2 * 0.5)  # ~50% fill
+            min_cells_for_hazard = max(min_cells_for_hazard, 10)  # At least 10 cells
+            
+            # Filter by minimum hazard size AND minimum cell count
+            num_cells = len(x_indices)
+            if diameter_m >= min_hazard_size and num_cells >= min_cells_for_hazard:
+                crater_regions.append({
+                    'label': region_label,
+                    'grid_x_min': int(grid_x_min),
+                    'grid_x_max': int(grid_x_max),
+                    'grid_y_min': int(grid_y_min),
+                    'grid_y_max': int(grid_y_max),
+                    'max_depth_x': int(max_depth_x),
+                    'max_depth_y': int(max_depth_y),
+                    'width_m': width_m,
+                    'height_m': height_m,
+                    'diameter_m': diameter_m,
+                    'max_depth': max_depth,
+                    'num_cells': num_cells
+                })
+                
+                if verbose:
+                    print(f"    Crater {region_label}: {width_m:.2f}×{height_m:.2f}m, depth={max_depth:.3f}m, cells={num_cells}")
+            else:
+                if verbose:
+                    if diameter_m < min_hazard_size:
+                        print(f"    Crater {region_label}: FILTERED (diameter {diameter_m:.2f}m < {min_hazard_size}m minimum)")
+                    else:
+                        print(f"    Crater {region_label}: FILTERED (cells {num_cells} < {min_cells_for_hazard} minimum for sparse data)")
+        
+        if verbose:
+            print(f"    Crater hazards detected: {len(crater_regions)}")
     
     crater_detected = len(crater_regions) > 0
-    
-    if verbose:
-        print(f"    Crater hazards detected: {len(crater_regions)}")
     
     # ========== Rock Detection ==========
     

@@ -28,4 +28,4 @@ We will use an **Occupancy Grid Mapping** approach combined with **Grayscale Dil
 ## **Consequences**
 
 * **Positive:** Robustly identifies holes and craters even when the rover is traversing sloped terrain.  
-* **Negative:** Requires converting sparse point cloud data into a dense grid. If the point cloud is too sparse, "artificial" holes may appear between valid points, requiring interpolation or density checks.
+* **Negative:** Requires converting sparse point cloud data into a dense grid. If the point cloud is too sparse, "artificial" holes may appear between valid points, requiring interpolation or density checks. See **ADR-014** for slope compensation and sparse data handling refinements that address these edge cases.
