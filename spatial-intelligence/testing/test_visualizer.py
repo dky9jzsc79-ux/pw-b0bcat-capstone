@@ -486,62 +486,68 @@ class TestVisualizerGUI:
         self.root.after(self.cycle_interval_ms, self._auto_cycle_step)
     
     def _generate_test_scene(self):
-        """Generate the current test scene point cloud."""
+        """Generate the current test scene point cloud within sensor FoV."""
         seed = int(self.var_seed.get())
         self.generator = PointCloudGenerator(seed=seed)
         
         scene_type = self.current_scene
         
+        # Use FoV-aware generation for realistic 30m range visualization
         if scene_type == 'flat':
-            return self.generator.flat_ground(num_points=self.num_ground_points)
+            return self.generator.flat_ground_in_fov(num_points=self.num_ground_points)
         
         elif scene_type == 'rock':
-            ground = self.generator.flat_ground(num_points=self.num_ground_points)
+            ground = self.generator.flat_ground_in_fov(num_points=self.num_ground_points)
+            # Place rock at 10m range, slightly off-center
             rock = self.generator.rock(
                 width=0.35, depth=0.35, 
                 height=self.rock_height,
-                num_points=self.num_hazard_points
+                num_points=self.num_hazard_points,
+                center=(2.0, 10.0, self.generator.ground_z)
             )
             return self.generator.combine(ground, rock)
         
         elif scene_type == 'crater':
-            # Generate ground WITH HOLE where crater is
-            ground = self.generator.flat_ground_with_crater_hole(
+            # Crater at 15m range
+            crater_center = (0.0, 15.0)
+            ground = self.generator.flat_ground_in_fov_with_crater_hole(
                 num_points=self.num_ground_points,
-                crater_center=(0.0, 0.0),
+                crater_center=crater_center,
                 crater_diameter=1.2
             )
-            # Generate crater wall points (below ground)
             crater = self.generator.crater(
                 diameter=1.2, 
                 depth=self.crater_depth,
-                num_points=self.num_hazard_points
+                num_points=self.num_hazard_points,
+                center=(crater_center[0], crater_center[1], self.generator.ground_z)
             )
             return self.generator.combine(ground, crater)
         
         elif scene_type == 'mixed':
-            # Generate ground with hole for crater
-            ground = self.generator.flat_ground_with_crater_hole(
+            # Rock at 8m, crater at 20m
+            rock_pos = (3.0, 8.0)
+            crater_pos = (-2.0, 20.0)
+            ground = self.generator.flat_ground_in_fov_with_crater_hole(
                 num_points=self.num_ground_points,
-                crater_center=(-0.5, -0.5),
+                crater_center=crater_pos,
                 crater_diameter=1.2
             )
             rock = self.generator.rock(
                 width=0.35, depth=0.35, 
                 height=self.rock_height,
                 num_points=self.num_hazard_points // 2,
-                center=(0.5, 0.5, self.generator.ground_z)
+                center=(rock_pos[0], rock_pos[1], self.generator.ground_z)
             )
             crater = self.generator.crater(
                 diameter=1.2, 
                 depth=self.crater_depth,
                 num_points=self.num_hazard_points // 2,
-                center=(-0.5, -0.5, self.generator.ground_z)
+                center=(crater_pos[0], crater_pos[1], self.generator.ground_z)
             )
             return self.generator.combine(ground, rock, crater)
         
         elif scene_type == 'slope':
-            return self.generator.sloped_ground(
+            return self.generator.sloped_ground_in_fov(
                 slope_deg=self.slope_angle,
                 num_points=self.num_ground_points
             )
@@ -549,12 +555,13 @@ class TestVisualizerGUI:
         elif scene_type == 'noise':
             return self.generator.noise_cloud(
                 num_points=self.num_ground_points,
-                extent=2.0, z_min=-1.0, z_max=1.0
+                extent=self.generator.max_range_m * 0.8, 
+                z_min=-1.0, z_max=1.0
             )
         
         else:
             # Default fallback
-            return self.generator.flat_ground(num_points=self.num_ground_points)
+            return self.generator.flat_ground_in_fov(num_points=self.num_ground_points)
     
     def _generate_and_display(self):
         """Generate a new scene and display it."""

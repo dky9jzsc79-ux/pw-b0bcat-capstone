@@ -75,6 +75,46 @@ class PointCloudGenerator:
         if seed is not None:
             np.random.seed(seed)
     
+    def flat_ground_in_fov(self,
+                           num_points: int = 500,
+                           noise_stddev: float = 0.005) -> o3d.geometry.PointCloud:
+        """
+        Generate a flat ground plane within the sensor's actual field of view.
+        
+        Points are distributed within the sensor cone from min_range to max_range,
+        respecting the azimuth FoV limits. This produces realistic point distributions
+        matching what the IWR6843LEVM would actually see.
+        
+        Args:
+            num_points: Number of points to generate
+            noise_stddev: Gaussian noise stddev for Z variation (meters)
+        
+        Returns:
+            Open3D PointCloud of flat ground within sensor FoV
+        """
+        # Generate points in polar coordinates within the sensor cone
+        # Range: uniform from min_range to max_range
+        # Azimuth: uniform within ±fov_azimuth_deg
+        
+        # Use sqrt for range to get uniform area distribution
+        range_vals = np.sqrt(
+            np.random.uniform(self.min_range_m**2, self.max_range_m**2, num_points)
+        )
+        azimuth_rad = np.radians(
+            np.random.uniform(-self.fov_azimuth_deg, self.fov_azimuth_deg, num_points)
+        )
+        
+        # Convert polar to Cartesian (Y is forward/range direction)
+        x = range_vals * np.sin(azimuth_rad)
+        y = range_vals * np.cos(azimuth_rad)
+        z = np.full(num_points, self.ground_z) + np.random.normal(0, noise_stddev, num_points)
+        
+        points = np.column_stack([x, y, z])
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+    
     def flat_ground(self, 
                     num_points: int = 1000,
                     extent_x: float = 2.0,
@@ -109,7 +149,7 @@ class PointCloudGenerator:
                       extent_y: float = 2.0,
                       noise_stddev: float = 0.005) -> o3d.geometry.PointCloud:
         """
-        Generate a sloped ground plane tilted around the Y-axis.
+        Generate a sloped ground plane tilted around the Y-axis (legacy rectangular extent).
         
         The plane is tilted by slope_deg degrees, with the lowest point
         at the sensor origin's X position.
@@ -134,6 +174,48 @@ class PointCloudGenerator:
         z = self.ground_z + x * np.tan(slope_rad)
         
         # Add noise perpendicular to the slope
+        z += np.random.normal(0, noise_stddev, num_points)
+        
+        points = np.column_stack([x, y, z])
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+    
+    def sloped_ground_in_fov(self,
+                             num_points: int = 500,
+                             slope_deg: float = 30.0,
+                             noise_stddev: float = 0.005) -> o3d.geometry.PointCloud:
+        """
+        Generate a sloped ground plane within the sensor's field of view.
+        
+        The slope is applied in the Y (range) direction, simulating terrain
+        that rises or falls as you look forward from the sensor.
+        
+        Args:
+            num_points: Number of points to generate
+            slope_deg: Slope angle in degrees (positive = uphill away from sensor)
+            noise_stddev: Gaussian noise stddev for perpendicular variation
+        
+        Returns:
+            Open3D PointCloud of sloped ground within sensor FoV
+        """
+        slope_rad = np.radians(slope_deg)
+        
+        # Generate points in polar coordinates within the sensor cone
+        range_vals = np.sqrt(
+            np.random.uniform(self.min_range_m**2, self.max_range_m**2, num_points)
+        )
+        azimuth_rad = np.radians(
+            np.random.uniform(-self.fov_azimuth_deg, self.fov_azimuth_deg, num_points)
+        )
+        
+        # Convert polar to Cartesian
+        x = range_vals * np.sin(azimuth_rad)
+        y = range_vals * np.cos(azimuth_rad)
+        
+        # Apply slope in Y direction: terrain rises/falls with distance
+        z = self.ground_z + y * np.tan(slope_rad)
         z += np.random.normal(0, noise_stddev, num_points)
         
         points = np.column_stack([x, y, z])
@@ -271,6 +353,53 @@ class PointCloudGenerator:
         
         # Add small noise
         z += np.random.normal(0, 0.002, num_points)
+        
+        points = np.column_stack([x, y, z])
+        
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        return pcd
+    
+    def flat_ground_in_fov_with_crater_hole(self,
+                                            num_points: int = 500,
+                                            crater_center: Tuple[float, float] = (0.0, 15.0),
+                                            crater_diameter: float = 1.2,
+                                            noise_stddev: float = 0.005) -> o3d.geometry.PointCloud:
+        """
+        Generate flat ground within sensor FoV with a circular hole for a crater.
+        
+        Args:
+            num_points: Target number of ground points
+            crater_center: (x, y) center of crater hole in world coordinates
+            crater_diameter: Diameter of the hole
+            noise_stddev: Gaussian noise stddev for Z variation
+        
+        Returns:
+            Open3D PointCloud of flat ground with crater hole within sensor FoV
+        """
+        crater_radius = crater_diameter / 2
+        cx, cy = crater_center
+        
+        # Generate more points than needed, then filter
+        oversample = int(num_points * 1.5)
+        
+        range_vals = np.sqrt(
+            np.random.uniform(self.min_range_m**2, self.max_range_m**2, oversample)
+        )
+        azimuth_rad = np.radians(
+            np.random.uniform(-self.fov_azimuth_deg, self.fov_azimuth_deg, oversample)
+        )
+        
+        x = range_vals * np.sin(azimuth_rad)
+        y = range_vals * np.cos(azimuth_rad)
+        
+        # Calculate distance from crater center and filter
+        dist_from_crater = np.sqrt((x - cx)**2 + (y - cy)**2)
+        outside_crater = dist_from_crater > crater_radius
+        x = x[outside_crater][:num_points]
+        y = y[outside_crater][:num_points]
+        
+        z = np.full(len(x), self.ground_z) + np.random.normal(0, noise_stddev, len(x))
         
         points = np.column_stack([x, y, z])
         
@@ -575,12 +704,14 @@ class PointCloudGenerator:
 
 
 # Convenience functions for quick test data generation
-def generate_test_scene(scene_type: str, **kwargs) -> o3d.geometry.PointCloud:
+def generate_test_scene(scene_type: str, realistic: bool = True, **kwargs) -> o3d.geometry.PointCloud:
     """
     Generate a predefined test scene.
     
     Args:
         scene_type: One of 'flat', 'rock', 'crater', 'mixed', 'noise', 'slope'
+        realistic: If True, generate points within actual sensor FoV (0.65m-30m range).
+                   If False, use legacy small-extent generation for unit tests.
         **kwargs: Additional arguments passed to generator
     
     Returns:
@@ -588,44 +719,93 @@ def generate_test_scene(scene_type: str, **kwargs) -> o3d.geometry.PointCloud:
     """
     gen = PointCloudGenerator(seed=kwargs.get('seed', 42))
     
-    if scene_type == 'flat':
-        return gen.flat_ground(num_points=kwargs.get('num_points', 1000))
-    
-    elif scene_type == 'rock':
-        ground = gen.flat_ground(num_points=800)
-        rock = gen.rock(width=0.35, depth=0.35, height=0.2, num_points=100)
-        return gen.combine(ground, rock)
-    
-    elif scene_type == 'crater':
-        # Use ground with hole + crater walls for realistic radar simulation
-        ground = gen.flat_ground_with_crater_hole(
-            num_points=800,
-            crater_center=(0.0, 0.0),
-            crater_diameter=1.2
-        )
-        crater = gen.crater(diameter=1.2, depth=0.35, num_points=200)
-        return gen.combine(ground, crater)
-    
-    elif scene_type == 'mixed':
-        # Ground with crater hole
-        ground = gen.flat_ground_with_crater_hole(
-            num_points=800,
-            crater_center=(-0.5, -0.5),
-            crater_diameter=1.2
-        )
-        rock = gen.rock(num_points=70, center=(0.5, 0.5, gen.ground_z))
-        crater = gen.crater(num_points=50, center=(-0.5, -0.5, gen.ground_z))
-        return gen.combine(ground, rock, crater)
-    
-    elif scene_type == 'noise':
-        return gen.noise_cloud(num_points=kwargs.get('num_points', 500))
-    
-    elif scene_type == 'slope':
-        return gen.sloped_ground(slope_deg=kwargs.get('slope_deg', 30.0),
-                                 num_points=kwargs.get('num_points', 1000))
+    if realistic:
+        # Use FoV-aware generation methods for realistic 30m range scenes
+        if scene_type == 'flat':
+            return gen.flat_ground_in_fov(num_points=kwargs.get('num_points', 500))
+        
+        elif scene_type == 'rock':
+            ground = gen.flat_ground_in_fov(num_points=400)
+            # Place rock at 10m range, slightly off-center
+            rock = gen.rock(width=0.35, depth=0.35, height=0.2, num_points=100,
+                           center=(2.0, 10.0, gen.ground_z))
+            return gen.combine(ground, rock)
+        
+        elif scene_type == 'crater':
+            # Crater at 15m range
+            crater_center = (0.0, 15.0)
+            ground = gen.flat_ground_in_fov_with_crater_hole(
+                num_points=400,
+                crater_center=crater_center,
+                crater_diameter=1.2
+            )
+            crater = gen.crater(diameter=1.2, depth=0.35, num_points=100,
+                               center=(crater_center[0], crater_center[1], gen.ground_z))
+            return gen.combine(ground, crater)
+        
+        elif scene_type == 'mixed':
+            # Rock at 8m, crater at 20m
+            rock_pos = (3.0, 8.0)
+            crater_pos = (-2.0, 20.0)
+            ground = gen.flat_ground_in_fov_with_crater_hole(
+                num_points=400,
+                crater_center=crater_pos,
+                crater_diameter=1.2
+            )
+            rock = gen.rock(num_points=70, center=(rock_pos[0], rock_pos[1], gen.ground_z))
+            crater = gen.crater(num_points=50, center=(crater_pos[0], crater_pos[1], gen.ground_z))
+            return gen.combine(ground, rock, crater)
+        
+        elif scene_type == 'noise':
+            # Noise within FoV bounds
+            return gen.noise_cloud(num_points=kwargs.get('num_points', 500),
+                                   extent=gen.max_range_m * 0.8)
+        
+        elif scene_type == 'slope':
+            return gen.sloped_ground_in_fov(slope_deg=kwargs.get('slope_deg', 30.0),
+                                            num_points=kwargs.get('num_points', 500))
+        
+        else:
+            raise ValueError(f"Unknown scene type: {scene_type}")
     
     else:
-        raise ValueError(f"Unknown scene type: {scene_type}")
+        # Legacy small-extent generation for unit tests (backward compatibility)
+        if scene_type == 'flat':
+            return gen.flat_ground(num_points=kwargs.get('num_points', 1000))
+        
+        elif scene_type == 'rock':
+            ground = gen.flat_ground(num_points=800)
+            rock = gen.rock(width=0.35, depth=0.35, height=0.2, num_points=100)
+            return gen.combine(ground, rock)
+        
+        elif scene_type == 'crater':
+            ground = gen.flat_ground_with_crater_hole(
+                num_points=800,
+                crater_center=(0.0, 0.0),
+                crater_diameter=1.2
+            )
+            crater = gen.crater(diameter=1.2, depth=0.35, num_points=200)
+            return gen.combine(ground, crater)
+        
+        elif scene_type == 'mixed':
+            ground = gen.flat_ground_with_crater_hole(
+                num_points=800,
+                crater_center=(-0.5, -0.5),
+                crater_diameter=1.2
+            )
+            rock = gen.rock(num_points=70, center=(0.5, 0.5, gen.ground_z))
+            crater = gen.crater(num_points=50, center=(-0.5, -0.5, gen.ground_z))
+            return gen.combine(ground, rock, crater)
+        
+        elif scene_type == 'noise':
+            return gen.noise_cloud(num_points=kwargs.get('num_points', 500))
+        
+        elif scene_type == 'slope':
+            return gen.sloped_ground(slope_deg=kwargs.get('slope_deg', 30.0),
+                                     num_points=kwargs.get('num_points', 1000))
+        
+        else:
+            raise ValueError(f"Unknown scene type: {scene_type}")
 
 
 if __name__ == "__main__":
