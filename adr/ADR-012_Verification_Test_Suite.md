@@ -1,6 +1,7 @@
 # **ADR-012: Verification Test Suite Architecture**
 
 Date: 2026-01-13  
+Updated: 2026-01-31  
 Deciders: Mason  
 Domain: Testing & Verification
 
@@ -13,6 +14,34 @@ A formal verification test suite was needed to:
 2. Provide reproducible, synthetic test data with known ground truth
 3. Enable performance regression detection via timing assertions
 4. Run headlessly without GUI dependencies
+
+### **Sensor Configuration (Realistic Deployment)**
+
+Test data generation uses **realistic deployment parameters** derived from IWR6843LEVM specifications and optimal mounting geometry for 30m range coverage:
+
+| Parameter | Value | Rationale |
+|-----------|-------|-----------|
+| Sensor Height | 0.5m | Compact mounting point |
+| Sensor Tilt | **-41°** (downward) | Maximizes ground coverage for 30m far edge |
+| Ground Plane | Z = -0.5m | Relative to sensor origin |
+| Max Range | 30m | Far edge of detection cone |
+| Min Range | 0.65m | Near edge of detection cone |
+| Azimuth FoV | ±55° | Per IWR6843LEVM spec (accounting for gain drop-off) |
+| Elevation FoV | ±40° | Per IWR6843LEVM spec |
+
+The -41° tilt angle was calculated to achieve exactly 30m far-edge coverage while minimizing the near-edge blind spot:
+
+```
+         Sensor @ 0.5m, tilted 41° down
+              \  |  /
+               \ | /  ±40° elevation FoV
+                \|/
+    ____________|_________________________________________ Ground
+              0.65m                                    30m
+              (near)                                   (far)
+```
+
+All test PointClouds are generated within this sensor cone with 500 points unless stated otherwise.
 
 ## **Decision**
 

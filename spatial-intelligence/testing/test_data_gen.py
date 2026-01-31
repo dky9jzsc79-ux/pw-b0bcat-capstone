@@ -24,17 +24,29 @@ class PointCloudGenerator:
     """
     Procedural PointCloud generator for spatial intelligence test artifacts.
     
-    Coordinate System (TDC-86 spec):
-    - Sensor origin at (0, 0, 0)
-    - Sensor height: 0.5m above ground
+    Coordinate System (Realistic Deployment per IWR6843LEVM):
+    - Sensor origin at (0, 0, 0), mounted 0.5m above ground
+    - Sensor tilt: -41° (downward) for 30m far edge coverage
     - Ground plane at Z = -0.5m (relative to sensor)
+    - Detection range: 0.65m (near) to 30m (far)
+    - FoV: ±55° azimuth, ±40° elevation
     - All units in meters
+    
+    Point Generation Notes:
+    - Points are generated within the sensor's actual FoV cone
+    - The tilted sensor means +Y is the primary sensing direction
+    - Ground coverage extends from ~0.65m to ~30m in the +Y direction
     """
     
     def __init__(self, 
                  ground_z: float = -0.5,
                  sensor_origin: Tuple[float, float, float] = (0.0, 0.0, 0.0),
+                 sensor_tilt_deg: float = -41.0,
                  voxel_size: float = 0.04,
+                 fov_azimuth_deg: float = 55.0,
+                 fov_elevation_deg: float = 40.0,
+                 max_range_m: float = 30.0,
+                 min_range_m: float = 0.65,
                  seed: Optional[int] = None):
         """
         Initialize the PointCloud generator.
@@ -42,12 +54,23 @@ class PointCloudGenerator:
         Args:
             ground_z: Z-coordinate of the ground plane (default: -0.5m)
             sensor_origin: (x, y, z) position of the sensor
+            sensor_tilt_deg: Sensor tilt angle in degrees (default: -41° downward)
             voxel_size: Grid resolution in meters (default: 4cm)
+            fov_azimuth_deg: Half-angle azimuth FoV in degrees (default: ±55°)
+            fov_elevation_deg: Half-angle elevation FoV in degrees (default: ±40°)
+            max_range_m: Maximum detection range in meters (default: 30m)
+            min_range_m: Minimum detection range in meters (default: 0.65m)
             seed: Random seed for reproducibility (optional)
         """
         self.ground_z = ground_z
         self.sensor_origin = np.array(sensor_origin)
+        self.sensor_tilt_deg = sensor_tilt_deg
+        self.sensor_tilt_rad = np.radians(sensor_tilt_deg)
         self.voxel_size = voxel_size
+        self.fov_azimuth_deg = fov_azimuth_deg
+        self.fov_elevation_deg = fov_elevation_deg
+        self.max_range_m = max_range_m
+        self.min_range_m = min_range_m
         
         if seed is not None:
             np.random.seed(seed)

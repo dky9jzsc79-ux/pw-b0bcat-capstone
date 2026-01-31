@@ -2,12 +2,13 @@
     "_units": "All spatial values in meters (1.0 = 1 meter)",
     "sensor": {
         "height_m": 0.5,
-        "tilt_deg": 0.0,
+        "tilt_deg": -41.0,
         "expected_ground_z_m": -0.5,
         "max_range_m": 30.0,
+        "min_range_m": 0.65,
         "fov_azimuth_deg": 55.0,
         "fov_elevation_deg": 40.0,
-        "comment": "sensor mounted at 0.5m, ground at Z=-0.5m relative to sensor"
+        "comment": "Realistic deployment: 0.5m height, -41° tilt for 30m far edge / 0.65m near edge coverage"
     },
     "ransac": {
         "distance_threshold": 0.02,

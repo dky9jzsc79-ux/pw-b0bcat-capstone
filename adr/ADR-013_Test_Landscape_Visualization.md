@@ -1,6 +1,7 @@
 # **ADR-013: Test Landscape Visualization Mode**
 
 Date: 2025-01-15
+Updated: 2026-01-31
 Deciders: Mason
 Domain: Software
 
@@ -13,6 +14,14 @@ This limitation made it difficult to:
 - Experiment with generator parameters and see results immediately
 - Understand how the pipeline processes different hazard types
 - Debug detection issues by comparing input landscapes with pipeline output
+
+## **Status Update (2026-01-31)**
+
+Test data generation updated to use **realistic deployment parameters** per ADR-012:
+- Sensor tilt: -41° (downward) for 30m far-edge coverage
+- Detection range: 0.65m to 30m
+- FoV: ±55° azimuth, ±40° elevation
+- Points are now generated within the actual sensor cone geometry
 
 ## **Status Update (2026-01-15)**
 

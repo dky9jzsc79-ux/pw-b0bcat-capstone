@@ -1,6 +1,7 @@
 # **ADR-014: Slope Compensation and Sparse Data Handling**
 
 Date: 2025-01-30  
+Updated: 2026-01-31  
 Deciders: Mason  
 Domain: Algorithm  
 
@@ -13,6 +14,8 @@ ADR-005 established the Occupancy Grid Mapping approach with Grayscale Dilation 
 2. **Sparse data false positives**: For noise or degraded sensor data with <5% ground coverage, random point distributions could trigger false crater detections.
 
 These issues were acknowledged as potential concerns in ADR-005's Consequences section but required concrete implementation solutions.
+
+**Note (2026-01-31):** Algorithm re-verified with realistic deployment test data (sensor tilt -41°, 30m range). The slope compensation approach remains valid as it operates on point cloud geometry independent of sensor mounting configuration.
 
 ## **Decision**
 
