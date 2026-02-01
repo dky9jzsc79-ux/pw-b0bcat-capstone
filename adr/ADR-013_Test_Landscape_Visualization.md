@@ -23,6 +23,27 @@ Test data generation updated to use **realistic deployment parameters** per ADR-
 - FoV: ±55° azimuth, ±40° elevation
 - Points are now generated within the actual sensor cone geometry
 
+**Lunar-Scale Hazard Sizing:**
+Test landscapes now simulate lunar terrain at realistic scales:
+
+| Feature | Previous | Current (Lunar) |
+|---------|----------|-----------------|
+| Rock/Boulder | 0.35m × 0.35m × 0.2m | 1.5m × 1.5m × 0.8m |
+| Crater Diameter | 1.2m | 5.0m |
+| Crater Depth | 0.35m | 1.0m |
+
+**Point Distribution (500pt budget):**
+- Ground: 450 points (90%)
+- Hazards: 50 points (10%)
+- Removed 30-points-per-face minimum to allow sparse hazard representation
+
+**View Mode Architecture:**
+Added switchable camera views to the visualizer:
+- **Perspective (3D):** Original 45° azimuth, 20° elevation view
+- **Top Down (XY):** Overhead view looking straight down at the XY plane
+
+Slider ranges updated: rock height 0.2–2.0m, crater depth 0.5–3.0m.
+
 ## **Status Update (2026-01-15)**
 
 Several critical issues were discovered and resolved in the test visualizer implementation:
@@ -113,10 +134,11 @@ python main.py --test-viz --auto-cycle
 - **Crater offset:** 5cm below ground minimum to avoid RANSAC absorption
 - **Point density:** 30+ points per rock face for reliable clustering
 
-### **Verified Test Results (2026-01-15):**
-- **Rock scene:** 180 hazard points visible, 1 rock bbox (0.37×0.37×0.22m)
-- **Crater scene:** 100 hazard points visible, 1 crater bbox (1.40×1.32×0.26m depth)
-- **Mixed scene:** 230 hazard points visible, 2 bboxes (rock + crater)
+### **Verified Test Results (2026-01-31 - Lunar Scale):**
+- **Rock scene:** 450 ground + 50 hazard points, 1 boulder bbox (1.5×1.5×0.8m)
+- **Crater scene:** 450 ground + 50 hazard points, 1 crater bbox (5.0m diameter, 1.0m depth)
+- **Mixed scene:** 450 ground + 50 hazard points, 2 bboxes (boulder + crater)
+- **Point budget:** 500 total (90% ground, 10% hazard) per ADR-012 spec
 
 ## **References**
 

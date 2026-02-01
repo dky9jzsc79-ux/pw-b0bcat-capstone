@@ -49,9 +49,9 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
     crater_grid_y = grid_metadata['crater_grid_y']
     ground_coverage_ratio = grid_metadata.get('ground_coverage_ratio', 1.0)
     
-    # Minimum ground coverage threshold for reliable crater detection
-    # Below 5% coverage, the data is too sparse to distinguish real craters from noise
-    min_coverage_for_crater = 0.05
+    # Minimum ground coverage threshold for reliable crater detection (ADR-014)
+    # Below 5% coverage, data is too sparse to distinguish real craters from noise
+    min_coverage_for_crater = 0.05  # 5% minimum per ADR-014
     # ========== Slope Analysis ==========
     
     a, b, c, d = plane_equation

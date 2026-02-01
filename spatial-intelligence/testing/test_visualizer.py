@@ -75,12 +75,15 @@ class TestVisualizerGUI:
         self.frame_count = 0
         self.processing = False
         
-        # Generator parameters
-        self.num_ground_points = 800
-        self.num_hazard_points = 100
+        # Generator parameters (500 pts max per spec, 90/10 ground/hazard split)
+        self.num_ground_points = 450  # 90% of 500
+        self.num_hazard_points = 50   # 10% of 500
         self.slope_angle = 30.0
-        self.rock_height = 0.20
-        self.crater_depth = 0.35
+        self.rock_height = 0.8        # Lunar boulder height (0.8m)
+        self.crater_depth = 1.0       # Lunar crater depth (1.0m)
+        
+        # View modes
+        self.view_mode = 'perspective'  # 'perspective', 'top_down'
         
         # Create main window
         self.root = tk.Tk()
@@ -97,6 +100,7 @@ class TestVisualizerGUI:
         self._create_main_layout()
         self._create_visualization_panel()
         self._create_scene_selector()
+        self._create_view_mode_selector()
         self._create_generator_controls()
         self._create_pipeline_controls()
         self._create_action_controls()
@@ -186,16 +190,40 @@ class TestVisualizerGUI:
         )
         self.scene_desc_label.pack(pady=(10, 0), anchor=tk.W)
     
+    def _create_view_mode_selector(self):
+        """Create view mode selection (tabs for different camera angles)."""
+        view_group = ttk.LabelFrame(self.scrollable_frame, text="View Mode", padding=10)
+        view_group.pack(fill=tk.X, padx=10, pady=10)
+        
+        # View mode variable
+        self.view_var = tk.StringVar(value=self.view_mode)
+        
+        # View mode options
+        view_modes = [
+            ('perspective', 'Perspective (3D)'),
+            ('top_down', 'Top Down (XY)'),
+        ]
+        
+        for mode, label in view_modes:
+            rb = ttk.Radiobutton(
+                view_group,
+                text=label,
+                value=mode,
+                variable=self.view_var,
+                command=self._on_view_mode_change
+            )
+            rb.pack(anchor=tk.W, pady=2)
+    
     def _create_generator_controls(self):
         """Create sliders for generator parameters."""
         gen_group = ttk.LabelFrame(self.scrollable_frame, text="Generator Parameters", padding=10)
         gen_group.pack(fill=tk.X, padx=10, pady=10)
         
-        # Ground points slider
+        # Ground points slider (max 450 = 90% of 500pt budget)
         ttk.Label(gen_group, text="Ground Points", font=('Arial', 9, 'bold')).pack(anchor=tk.W)
         self.var_ground_points = tk.IntVar(value=self.num_ground_points)
         ground_scale = ttk.Scale(
-            gen_group, from_=100, to=2000, orient="horizontal",
+            gen_group, from_=100, to=450, orient="horizontal",
             variable=self.var_ground_points,
             style='Thick.Horizontal.TScale', length=200
         )
@@ -204,11 +232,11 @@ class TestVisualizerGUI:
         self.ground_points_label.pack(anchor=tk.W)
         self.var_ground_points.trace_add('write', self._on_param_change)
         
-        # Hazard points slider
+        # Hazard points slider (max 50 = 10% of 500pt budget)
         ttk.Label(gen_group, text="Hazard Points", font=('Arial', 9, 'bold')).pack(anchor=tk.W, pady=(10, 0))
         self.var_hazard_points = tk.IntVar(value=self.num_hazard_points)
         hazard_scale = ttk.Scale(
-            gen_group, from_=20, to=500, orient="horizontal",
+            gen_group, from_=20, to=50, orient="horizontal",
             variable=self.var_hazard_points,
             style='Thick.Horizontal.TScale', length=200
         )
@@ -230,11 +258,11 @@ class TestVisualizerGUI:
         self.slope_angle_label.pack(anchor=tk.W)
         self.var_slope_angle.trace_add('write', self._on_param_change)
         
-        # Rock height slider
+        # Rock height slider (lunar boulder scale: 0.2m - 2.0m)
         ttk.Label(gen_group, text="Rock Height (m)", font=('Arial', 9, 'bold')).pack(anchor=tk.W, pady=(10, 0))
         self.var_rock_height = tk.DoubleVar(value=self.rock_height)
         rock_scale = ttk.Scale(
-            gen_group, from_=0.05, to=0.50, orient="horizontal",
+            gen_group, from_=0.2, to=2.0, orient="horizontal",
             variable=self.var_rock_height,
             style='Thick.Horizontal.TScale', length=200
         )
@@ -243,11 +271,11 @@ class TestVisualizerGUI:
         self.rock_height_label.pack(anchor=tk.W)
         self.var_rock_height.trace_add('write', self._on_param_change)
         
-        # Crater depth slider
+        # Crater depth slider (lunar scale: 0.5m - 3.0m)
         ttk.Label(gen_group, text="Crater Depth (m)", font=('Arial', 9, 'bold')).pack(anchor=tk.W, pady=(10, 0))
         self.var_crater_depth = tk.DoubleVar(value=self.crater_depth)
         crater_scale = ttk.Scale(
-            gen_group, from_=0.10, to=0.80, orient="horizontal",
+            gen_group, from_=0.5, to=3.0, orient="horizontal",
             variable=self.var_crater_depth,
             style='Thick.Horizontal.TScale', length=200
         )
@@ -293,12 +321,12 @@ class TestVisualizerGUI:
         self.ransac_value_label.pack(anchor=tk.W)
         self.var_ransac.trace_add('write', self._on_pipeline_param_change)
         
-        # DBSCAN epsilon (in cm for readability)
+        # DBSCAN epsilon (in cm for readability) - lunar scale needs larger eps
         ttk.Label(pipeline_group, text="DBSCAN Epsilon (cm)", font=('Arial', 9, 'bold')).pack(anchor=tk.W, pady=(10, 0))
         initial_eps_cm = self.config["dbscan"]["eps"] * 100.0
         self.var_eps = tk.DoubleVar(value=initial_eps_cm)
         eps_scale = ttk.Scale(
-            pipeline_group, from_=1.0, to=20.0, orient="horizontal",
+            pipeline_group, from_=5.0, to=100.0, orient="horizontal",
             variable=self.var_eps,
             style='Thick.Horizontal.TScale', length=200
         )
@@ -431,6 +459,13 @@ class TestVisualizerGUI:
         self.scene_desc_label.config(text=SCENE_DESCRIPTIONS[self.current_scene])
         self._generate_and_display()
     
+    def _on_view_mode_change(self):
+        """Handle view mode selection change."""
+        self.view_mode = self.view_var.get()
+        # Re-render with new view mode (no need to regenerate scene)
+        if self.current_render_dict is not None:
+            self._update_visualization(self.current_render_dict)
+    
     def _on_param_change(self, *args):
         """Handle parameter slider changes - update labels."""
         self.num_ground_points = int(self.var_ground_points.get())
@@ -498,9 +533,9 @@ class TestVisualizerGUI:
         
         elif scene_type == 'rock':
             ground = self.generator.flat_ground_in_fov(num_points=self.num_ground_points)
-            # Place rock at 10m range, slightly off-center
+            # Lunar-scale boulder at 10m range (1.5m × 1.5m × height)
             rock = self.generator.rock(
-                width=0.35, depth=0.35, 
+                width=1.5, depth=1.5, 
                 height=self.rock_height,
                 num_points=self.num_hazard_points,
                 center=(2.0, 10.0, self.generator.ground_z)
@@ -508,15 +543,15 @@ class TestVisualizerGUI:
             return self.generator.combine(ground, rock)
         
         elif scene_type == 'crater':
-            # Crater at 15m range
+            # Lunar-scale crater at 15m range (5m diameter)
             crater_center = (0.0, 15.0)
             ground = self.generator.flat_ground_in_fov_with_crater_hole(
                 num_points=self.num_ground_points,
                 crater_center=crater_center,
-                crater_diameter=1.2
+                crater_diameter=5.0
             )
             crater = self.generator.crater(
-                diameter=1.2, 
+                diameter=5.0, 
                 depth=self.crater_depth,
                 num_points=self.num_hazard_points,
                 center=(crater_center[0], crater_center[1], self.generator.ground_z)
@@ -524,22 +559,22 @@ class TestVisualizerGUI:
             return self.generator.combine(ground, crater)
         
         elif scene_type == 'mixed':
-            # Rock at 8m, crater at 20m
+            # Lunar landscape: boulder at 8m, crater at 18m
             rock_pos = (3.0, 8.0)
-            crater_pos = (-2.0, 20.0)
+            crater_pos = (-2.0, 18.0)
             ground = self.generator.flat_ground_in_fov_with_crater_hole(
                 num_points=self.num_ground_points,
                 crater_center=crater_pos,
-                crater_diameter=1.2
+                crater_diameter=5.0
             )
             rock = self.generator.rock(
-                width=0.35, depth=0.35, 
+                width=1.5, depth=1.5, 
                 height=self.rock_height,
                 num_points=self.num_hazard_points // 2,
                 center=(rock_pos[0], rock_pos[1], self.generator.ground_z)
             )
             crater = self.generator.crater(
-                diameter=1.2, 
+                diameter=5.0, 
                 depth=self.crater_depth,
                 num_points=self.num_hazard_points // 2,
                 center=(crater_pos[0], crater_pos[1], self.generator.ground_z)
@@ -685,7 +720,12 @@ class TestVisualizerGUI:
             
             ax.legend(loc='upper right')
             ax.grid(True, alpha=0.3)
-            ax.view_init(elev=20, azim=45)
+            
+            # Set view based on view mode
+            if self.view_mode == 'top_down':
+                ax.view_init(elev=90, azim=-90)  # Looking straight down at XY plane
+            else:  # perspective
+                ax.view_init(elev=20, azim=45)
             
             # Set equal aspect ratio
             self._set_axes_equal(ax, render_dict)

@@ -11,11 +11,28 @@ ADR-005 established the Occupancy Grid Mapping approach with Grayscale Dilation 
 
 1. **Sloped terrain false positives**: On a 30° slope, the grey dilation baseline was computed from local maxima, causing the entire low side of the slope to appear as a "crater" when compared against the inflated baseline.
 
-2. **Sparse data false positives**: For noise or degraded sensor data with <5% ground coverage, random point distributions could trigger false crater detections.
+2. **Sparse data false positives**: For noise or degraded sensor data with very low ground coverage, random point distributions could trigger false crater detections.
 
 These issues were acknowledged as potential concerns in ADR-005's Consequences section but required concrete implementation solutions.
 
-**Note (2026-01-31):** Algorithm re-verified with realistic deployment test data (sensor tilt -41°, 30m range). The slope compensation approach remains valid as it operates on point cloud geometry independent of sensor mounting configuration.
+## **Status Update (2026-01-31): Sparse Lunar-Scale Data**
+
+Test data generation updated to realistic deployment parameters (ADR-015):
+- 500 points over 30m FoV (sparse lunar landscape simulation)
+- Voxel size increased from 4cm to **50cm** to achieve usable grid coverage (~9%)
+- Depth window increased to **2.0m** for 5m diameter craters
+- Coverage threshold maintained at **5%** per original ADR-014 safeguards
+
+At 50cm voxels, the 30m FoV becomes a ~60×90 grid with ~9% coverage from 500 points, enabling reliable crater detection while preserving slope/noise safeguards.
+
+| Parameter | Original (Dense) | Sparse Lunar-Scale |
+|-----------|------------------|-------------------|
+| Voxel size | 4cm | **50cm** |
+| Depth window | 1.0m | **2.0m** |
+| Coverage threshold | 5% | **5%** (unchanged) |
+| DBSCAN eps | 10cm | **50cm** |
+| DBSCAN min_points | 5 | **3** |
+| Closing kernel | 7×7 (28cm) | 7×7 (**3.5m**) |
 
 ## **Decision**
 
@@ -48,10 +65,14 @@ Apply a **7×7 closing kernel** (~28cm at 4cm voxel resolution) to bridge gaps b
 ## **Technical Details**
 
 * **Slope compensation formula**: `depth = (plane_z + dilated_deviation) - measured_height`
-* **Coverage threshold**: 5% (empirically determined from noise scene testing)
-* **Minimum cells**: 12 (approximately 50% fill of minimum 20cm hazard at 4cm voxels)
-* **Closing kernel**: 7×7 voxels = 28cm bridging distance
+* **Coverage threshold**: 5% (maintained from original - critical for slope/noise rejection)
+* **Voxel size**: 50cm for sparse lunar data (was 4cm for dense data)
+* **Depth window**: 2.0m dilation window (was 1.0m)
+* **Minimum cells**: 10 (for minimum 20cm hazard)
+* **Closing kernel**: 7×7 voxels = 3.5m bridging distance at 50cm voxels
 * **NaN policy**: Unmeasured cells → depth=0 (unknown ≠ hazard)
+
+**Key insight:** The 5% coverage threshold must be preserved to prevent false positives. Voxel size should be tuned to achieve >5% coverage for the given point density, not by lowering the threshold.
 
 ## **Alternatives Considered**
 

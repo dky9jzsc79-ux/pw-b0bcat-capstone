@@ -20,6 +20,10 @@ import open3d as o3d
 from typing import Tuple, Optional, List
 
 
+# Maximum points per test scene (per spec: "500pts unless stated otherwise")
+MAX_SCENE_POINTS = 500
+
+
 class PointCloudGenerator:
     """
     Procedural PointCloud generator for spatial intelligence test artifacts.
@@ -251,8 +255,8 @@ class PointCloudGenerator:
         cx, cy, cz = center
         
         # Generate points on all 6 faces of the cuboid
-        # Ensure each face has enough points for DBSCAN clustering
-        points_per_face = max(num_points // 6, 30)  # At least 30 points per face
+        # Distribute points proportionally across faces for sparse point clouds
+        points_per_face = max(num_points // 6, 1)  # At least 1 point per face
         all_points = []
         
         # Rock sits ON TOP of ground, so base is slightly above ground to avoid RANSAC absorption
@@ -719,90 +723,106 @@ def generate_test_scene(scene_type: str, realistic: bool = True, **kwargs) -> o3
     """
     gen = PointCloudGenerator(seed=kwargs.get('seed', 42))
     
+    # Enforce maximum scene points (spec: 500pts unless stated otherwise)
+    max_pts = kwargs.get('num_points', MAX_SCENE_POINTS)
+    if max_pts > MAX_SCENE_POINTS:
+        max_pts = MAX_SCENE_POINTS
+    
     if realistic:
         # Use FoV-aware generation methods for realistic 30m range scenes
+        # Point budget: 90% ground, 10% hazards for even spatial distribution
+        ground_pts = int(max_pts * 0.90)
+        hazard_pts = max_pts - ground_pts
+        
         if scene_type == 'flat':
-            return gen.flat_ground_in_fov(num_points=kwargs.get('num_points', 500))
+            return gen.flat_ground_in_fov(num_points=max_pts)
         
         elif scene_type == 'rock':
-            ground = gen.flat_ground_in_fov(num_points=400)
-            # Place rock at 10m range, slightly off-center
-            rock = gen.rock(width=0.35, depth=0.35, height=0.2, num_points=100,
+            ground = gen.flat_ground_in_fov(num_points=ground_pts)
+            # Lunar-scale boulder at 10m range (1.5m × 1.5m × 0.8m)
+            rock = gen.rock(width=1.5, depth=1.5, height=0.8, num_points=hazard_pts,
                            center=(2.0, 10.0, gen.ground_z))
             return gen.combine(ground, rock)
         
         elif scene_type == 'crater':
-            # Crater at 15m range
+            # Lunar-scale crater at 15m range (5m diameter, 1m deep)
             crater_center = (0.0, 15.0)
             ground = gen.flat_ground_in_fov_with_crater_hole(
-                num_points=400,
+                num_points=ground_pts,
                 crater_center=crater_center,
-                crater_diameter=1.2
+                crater_diameter=5.0
             )
-            crater = gen.crater(diameter=1.2, depth=0.35, num_points=100,
+            crater = gen.crater(diameter=5.0, depth=1.0, num_points=hazard_pts,
                                center=(crater_center[0], crater_center[1], gen.ground_z))
             return gen.combine(ground, crater)
         
         elif scene_type == 'mixed':
-            # Rock at 8m, crater at 20m
+            # Lunar landscape: boulder at 8m, crater at 18m
             rock_pos = (3.0, 8.0)
-            crater_pos = (-2.0, 20.0)
+            crater_pos = (-2.0, 18.0)
             ground = gen.flat_ground_in_fov_with_crater_hole(
-                num_points=400,
+                num_points=ground_pts,
                 crater_center=crater_pos,
-                crater_diameter=1.2
+                crater_diameter=5.0
             )
-            rock = gen.rock(num_points=70, center=(rock_pos[0], rock_pos[1], gen.ground_z))
-            crater = gen.crater(num_points=50, center=(crater_pos[0], crater_pos[1], gen.ground_z))
+            rock = gen.rock(width=1.5, depth=1.5, height=0.8,
+                           num_points=hazard_pts // 2, 
+                           center=(rock_pos[0], rock_pos[1], gen.ground_z))
+            crater = gen.crater(diameter=5.0, depth=1.0,
+                               num_points=hazard_pts // 2, 
+                               center=(crater_pos[0], crater_pos[1], gen.ground_z))
             return gen.combine(ground, rock, crater)
         
         elif scene_type == 'noise':
             # Noise within FoV bounds
-            return gen.noise_cloud(num_points=kwargs.get('num_points', 500),
-                                   extent=gen.max_range_m * 0.8)
+            return gen.noise_cloud(num_points=max_pts, extent=gen.max_range_m * 0.8)
         
         elif scene_type == 'slope':
             return gen.sloped_ground_in_fov(slope_deg=kwargs.get('slope_deg', 30.0),
-                                            num_points=kwargs.get('num_points', 500))
+                                            num_points=max_pts)
         
         else:
             raise ValueError(f"Unknown scene type: {scene_type}")
     
     else:
         # Legacy small-extent generation for unit tests (backward compatibility)
+        # Still respects MAX_SCENE_POINTS limit
+        ground_pts = int(max_pts * 0.90)
+        hazard_pts = max_pts - ground_pts
+        
         if scene_type == 'flat':
-            return gen.flat_ground(num_points=kwargs.get('num_points', 1000))
+            return gen.flat_ground(num_points=max_pts)
         
         elif scene_type == 'rock':
-            ground = gen.flat_ground(num_points=800)
-            rock = gen.rock(width=0.35, depth=0.35, height=0.2, num_points=100)
+            ground = gen.flat_ground(num_points=ground_pts)
+            rock = gen.rock(width=0.35, depth=0.35, height=0.2, num_points=hazard_pts)
             return gen.combine(ground, rock)
         
         elif scene_type == 'crater':
             ground = gen.flat_ground_with_crater_hole(
-                num_points=800,
+                num_points=ground_pts,
                 crater_center=(0.0, 0.0),
                 crater_diameter=1.2
             )
-            crater = gen.crater(diameter=1.2, depth=0.35, num_points=200)
+            crater = gen.crater(diameter=1.2, depth=0.35, num_points=hazard_pts)
             return gen.combine(ground, crater)
         
         elif scene_type == 'mixed':
             ground = gen.flat_ground_with_crater_hole(
-                num_points=800,
+                num_points=ground_pts,
                 crater_center=(-0.5, -0.5),
                 crater_diameter=1.2
             )
-            rock = gen.rock(num_points=70, center=(0.5, 0.5, gen.ground_z))
-            crater = gen.crater(num_points=50, center=(-0.5, -0.5, gen.ground_z))
+            rock = gen.rock(num_points=hazard_pts // 2, center=(0.5, 0.5, gen.ground_z))
+            crater = gen.crater(num_points=hazard_pts // 2, center=(-0.5, -0.5, gen.ground_z))
             return gen.combine(ground, rock, crater)
         
         elif scene_type == 'noise':
-            return gen.noise_cloud(num_points=kwargs.get('num_points', 500))
+            return gen.noise_cloud(num_points=max_pts)
         
         elif scene_type == 'slope':
             return gen.sloped_ground(slope_deg=kwargs.get('slope_deg', 30.0),
-                                     num_points=kwargs.get('num_points', 1000))
+                                     num_points=max_pts)
         
         else:
             raise ValueError(f"Unknown scene type: {scene_type}")

@@ -8,6 +8,6 @@ Modules:
     test_spatial_subsystem: Pytest test suite for pipeline verification
 """
 
-from testing.test_data_gen import PointCloudGenerator, generate_test_scene
+from testing.test_data_gen import PointCloudGenerator, generate_test_scene, MAX_SCENE_POINTS
 
-__all__ = ['PointCloudGenerator', 'generate_test_scene']
+__all__ = ['PointCloudGenerator', 'generate_test_scene', 'MAX_SCENE_POINTS']
