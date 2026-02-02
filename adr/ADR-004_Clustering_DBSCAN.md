@@ -16,9 +16,16 @@ We will use **DBSCAN (Density-Based Spatial Clustering of Applications with Nois
 
 * **Implementation:** Open3D's cluster\_dbscan function.  
 * **Parameters:**  
-  * eps (Epsilon): **15cm \- 30cm**. The maximum distance between points to be considered neighbors. Must be larger than the sensor resolution (4cm) but smaller than the gap between distinct hazards.  
-  * min\_points: **\~10**. The minimum number of points to form a dense region (core point). Used to filter out sensor noise.  
-* **Handling:** Points assigned the label \-1 are strictly treated as noise and discarded.
+  * eps (Epsilon): **5cm \- 10cm (operational)** or **10cm (test data)**. The maximum distance between points to be considered neighbors. Must be larger than the sensor resolution (4cm) but smaller than the gap between distinct hazards. Default operational value is 5cm, but test data with sparse synthetic points requires 10cm for reliable clustering.
+  * min\_points: **5 \- 10**. The minimum number of points to form a dense region (core point). Used to filter out sensor noise. Default operational value is 10, but test data uses 5 to accommodate lower point densities.
+* **Handling:** Points assigned the label \-1 are treated as noise and passed to visualization as grey points.
+
+## **Parameter Tuning Notes (2026-01-15)**
+
+The default parameters have been adjusted based on operational experience and test data requirements:
+- **Operational setting:** `eps=5cm, min_points=10` - suitable for dense real-world radar data
+- **Test data setting:** `eps=10cm, min_points=5` - required for sparse synthetic test scenes with 30-100 points per hazard
+- Interactive parameter tuning via test visualizer GUI enables rapid iteration on these values
 
 ## **Alternatives Considered**
 

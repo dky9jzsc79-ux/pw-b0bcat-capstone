@@ -2,12 +2,18 @@
 Render dictionary generation for visualization.
 
 Stage 6 of the PointCloud processing pipeline.
+
+Output Format:
+- All coordinates in meters (1.0 = 1 meter)
+- Operational range: 30m
+- Visualization axes: X/Y ±15m, Z 0-10m
 """
 
 import numpy as np
 
 
-def generate_render_dict(ground_PC, noise_PC, bounding_box_list, hazard_summary, plane_equation, reliability_warning=False, verbose=True):
+def generate_render_dict(ground_PC, noise_PC, bounding_box_list, hazard_summary, plane_equation, 
+                        reliability_warning=False, verbose=True, cluster_list=None, negative_PC=None):
     """
     Execute Stage 6: Output Generation.
     
@@ -16,12 +22,14 @@ def generate_render_dict(ground_PC, noise_PC, bounding_box_list, hazard_summary,
     
     Args:
         ground_PC: Open3D PointCloud of ground plane
-        noise_PC: Open3D PointCloud of noise points
+        noise_PC: Open3D PointCloud of noise points from DBSCAN
         bounding_box_list: List of dicts with hazard bounding box info from Stage 5
         hazard_summary: dict with hazard counts and metadata from Stage 5
         plane_equation: NumPy array [a, b, c, d] of ground plane equation
         reliability_warning: Boolean flag if ground plane may be unreliable
         verbose: Print detailed output (default: True)
+        cluster_list: List of Open3D PointClouds for rock clusters (optional)
+        negative_PC: Open3D PointCloud of negative points below ground (optional)
     
     Returns:
         dict: render_dict with keys:
@@ -47,13 +55,37 @@ def generate_render_dict(ground_PC, noise_PC, bounding_box_list, hazard_summary,
     if verbose:
         print(f"  ✓ Ground plane: {len(ground_points)} points (blue)")
     
-    # 2. Noise points - convert to numpy arrays with RGB colors
-    noise_points = np.asarray(noise_PC.points)
+    # 2. Noise/Hazard points - combine DBSCAN noise + cluster points + negative points
+    # Start with DBSCAN noise points
+    all_noise_points = [np.asarray(noise_PC.points)] if len(noise_PC.points) > 0 else []
+    
+    # Add all cluster points (rocks)
+    if cluster_list:
+        for cluster_pc in cluster_list:
+            if len(cluster_pc.points) > 0:
+                all_noise_points.append(np.asarray(cluster_pc.points))
+    
+    # Add negative points (crater walls)
+    if negative_PC is not None and len(negative_PC.points) > 0:
+        all_noise_points.append(np.asarray(negative_PC.points))
+    
+    # Combine all noise/hazard points
+    if all_noise_points:
+        noise_points = np.vstack(all_noise_points)
+    else:
+        noise_points = np.empty((0, 3))
+    
     noise_colors = np.tile([0.5, 0.5, 0.5], (len(noise_points), 1))  # Grey
     render_dict['noise_points'] = noise_points  # Nx3 array (x, y, z)
     render_dict['noise_colors'] = noise_colors  # Nx3 array (r, g, b)
     if verbose:
-        print(f"  ✓ Noise points: {len(noise_points)} points (grey)")
+        dbscan_noise = len(noise_PC.points)
+        cluster_pts = sum(len(c.points) for c in cluster_list) if cluster_list else 0
+        negative_pts = len(negative_PC.points) if negative_PC else 0
+        print(f"  ✓ Hazard points: {len(noise_points)} total (grey)")
+        print(f"    - DBSCAN noise: {dbscan_noise}")
+        print(f"    - Cluster points: {cluster_pts}")
+        print(f"    - Negative points: {negative_pts}")
     
     # 3. Add bounding boxes from Stage 5 (already in correct format)
     render_dict['bounding_boxes'] = bounding_box_list
@@ -95,7 +127,7 @@ def generate_render_dict(ground_PC, noise_PC, bounding_box_list, hazard_summary,
         print(f"    - bounding_boxes: {len(bounding_box_list)} hazard boxes")
         print(f"    - hazard_summary: {hazard_summary['total_hazards']} total hazards")
         print(f"      • Slope: {'HAZARDOUS' if hazard_summary['slope_hazard'] else 'SAFE'} ({hazard_summary['slope_angle_deg']:.1f}°)")
-        print(f"      • Craters: {int(hazard_summary['crater_detected'])}")
+        print(f"      • Craters: {hazard_summary.get('num_crater_hazards', int(hazard_summary['crater_detected']))}")
         print(f"      • Rocks: {hazard_summary['num_rock_hazards']}")
         print(f"    - plane_equation: coefficients and normal vector")
         

@@ -256,7 +256,7 @@ class IntegratedGUI:
         hs = self.render_dict['hazard_summary']
         slope_status = 'HAZARDOUS' if hs['slope_hazard'] else 'SAFE'
         slope_angle = hs['slope_angle_deg']
-        num_craters = int(hs['crater_detected'])
+        num_craters = hs.get('num_crater_hazards', int(hs['crater_detected']))
         num_rocks = hs['num_rock_hazards']
         total_hazards = hs['total_hazards']
         
