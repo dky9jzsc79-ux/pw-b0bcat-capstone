@@ -1,6 +1,8 @@
 """
 Configuration loader for the PointCloud processing pipeline.
 Manages loading and initialization of Parameters.json from Defaults.json.
+
+All spatial values are in meters (1.0 = 1 meter).
 """
 
 import json
@@ -9,120 +11,41 @@ import time
 from pathlib import Path
 
 
-def load_config(force_reset=False):
-    """
-    Load pipeline configuration from Parameters.json.
-    
-    Initializes Parameters.json from Defaults.json if missing or force_reset=True.
-    This is the production mode behavior - preserves interface changes across restarts.
-    
-    Args:
-        force_reset: If True, reset Parameters.json from Defaults.json (default: False)
-    
-    Returns:
-        dict: Configuration dictionary with 'ransac', 'dbscan', 'thresholds' sections
-    
-    Raises:
-        FileNotFoundError: If Defaults.json is missing
-    """
-    # Paths relative to project root
-    defaults_path = Path(__file__).parent.parent / 'Defaults.json'
-    parameters_path = Path(__file__).parent.parent / 'Parameters.json'
-    
-    # Check if Defaults.json exists
-    if not defaults_path.exists():
-        raise FileNotFoundError(f"Defaults.json not found at {defaults_path}")
-    
-    # Initialize Parameters.json if missing or force_reset requested
-    if force_reset or not parameters_path.exists():
-        print(f"Initializing Parameters.json from Defaults.json...")
-        shutil.copy(defaults_path, parameters_path)
-        
-        # Update timestamp
-        with open(parameters_path, 'r') as f:
-            config = json.load(f)
-        config['updated_unix_s'] = time.time()
-        with open(parameters_path, 'w') as f:
-            json.dump(config, f, indent=2)
-        print("✓ Parameters.json initialized")
-    else:
-        print("Loading existing Parameters.json (preserving interface changes)...")
-    
-    # Load configuration
-    with open(parameters_path, 'r') as f:
-        config = json.load(f)
-    
-    # Print configuration summary
-    print("Configuration loaded:")
-    print(f"  RANSAC distance_threshold: {config['ransac']['distance_threshold']}m")
-    print(f"  DBSCAN eps: {config['dbscan']['eps']}m, min_points: {config['dbscan']['min_points']}")
-    print(f"  Last updated: {config['updated_unix_s']}")
-    
-    return config
-
-
-def reload_config():
-    """
-    Reload configuration from Parameters.json (for live parameter updates).
-    
-    Used in Phase 2 concurrent pipeline to pick up interface changes without restart.
-    
-    Returns:
-        dict: Configuration dictionary
-    
-    Raises:
-        FileNotFoundError: If Parameters.json is missing
-    """
-    parameters_path = Path(__file__).parent.parent / 'Parameters.json'
-    
-    if not parameters_path.exists():
-        raise FileNotFoundError(
-            f"Parameters.json not found. Call load_config() first to initialize."
-        )
-    
-    with open(parameters_path, 'r') as f:
-        config = json.load(f)
-    
-    return config
-
-import json
-import os
-import shutil
-import time
-from pathlib import Path
-
-
-# Configuration file paths (relative to project root)
-DEFAULTS_PATH = Path(__file__).parent.parent / "Defaults.json"
-PARAMETERS_PATH = Path(__file__).parent.parent / "Parameters.json"
+# Configuration file paths (relative to project root, not spatial-intelligence)
+_PROJECT_ROOT = Path(__file__).parent.parent.parent  # spatial-intelligence/../ = project root
+DEFAULTS_PATH = _PROJECT_ROOT / "Defaults.json"
+PARAMETERS_PATH = _PROJECT_ROOT / "Parameters.json"
 
 
 def load_config(force_reset: bool = False) -> dict:
     """
     Load pipeline configuration from Parameters.json.
     
-    On first run (or if Parameters.json doesn't exist), initializes it from Defaults.json.
-    On subsequent runs, loads existing Parameters.json (preserving interface changes).
+    Initializes Parameters.json from Defaults.json if missing or force_reset=True.
+    This is the production mode behavior - preserves interface changes across restarts.
+    
+    All spatial values are in meters (1.0 = 1 meter) per TDC-86 spec:
+    - sensor.height_m: 0.5m (sensor mounted height)
+    - sensor.expected_ground_z_m: -0.5m (ground relative to sensor)
+    - sensor.max_range_m: 30m (active mapping range)
+    - thresholds.voxel_size: 0.04m (4cm grid resolution)
+    - thresholds.min_hazard_size: 0.20m (minimum detectable hazard)
+    - thresholds.slope_degrees: 35° (incline threshold)
     
     Args:
-        force_reset: If True, always reset Parameters.json from Defaults.json.
-                    Useful for testing/debugging. Default: False (production mode).
+        force_reset: If True, reset Parameters.json from Defaults.json (default: False)
     
     Returns:
-        dict: Configuration dictionary with 'ransac', 'dbscan', 'thresholds', etc.
+        dict: Configuration dictionary with 'sensor', 'ransac', 'dbscan', 'thresholds' sections
     
     Raises:
-        FileNotFoundError: If Defaults.json doesn't exist.
+        FileNotFoundError: If Defaults.json is missing
     """
-    
     # Check if Defaults.json exists
     if not DEFAULTS_PATH.exists():
-        raise FileNotFoundError(
-            f"Defaults.json not found at {DEFAULTS_PATH}. "
-            "Cannot initialize configuration."
-        )
+        raise FileNotFoundError(f"Defaults.json not found at {DEFAULTS_PATH}")
     
-    # Initialize Parameters.json from Defaults.json if needed
+    # Initialize Parameters.json if missing or force_reset requested
     if force_reset or not PARAMETERS_PATH.exists():
         if force_reset:
             print(f"Force reset: Copying {DEFAULTS_PATH} to {PARAMETERS_PATH}...")
@@ -142,26 +65,35 @@ def load_config(force_reset: bool = False) -> dict:
     else:
         print(f"Loading existing Parameters.json (preserving interface changes)...")
     
-    # Load and return configuration
+    # Load configuration
     with open(PARAMETERS_PATH, 'r') as f:
         config = json.load(f)
     
-    print(f"Configuration loaded:")
+    # Print configuration summary
+    print("Configuration loaded (all spatial units in meters):")
+    if 'sensor' in config:
+        print(f"  Sensor height: {config['sensor']['height_m']}m, ground at Z={config['sensor']['expected_ground_z_m']}m")
+        print(f"  Max range: {config['sensor']['max_range_m']}m")
+    print(f"  Voxel size: {config['thresholds']['voxel_size']}m ({config['thresholds']['voxel_size']*100:.0f}cm)")
+    print(f"  Min hazard size: {config['thresholds'].get('min_hazard_size', 0.20)}m")
+    print(f"  Slope threshold: {config['thresholds']['slope_degrees']}°")
     print(f"  RANSAC distance_threshold: {config['ransac']['distance_threshold']}m")
     print(f"  DBSCAN eps: {config['dbscan']['eps']}m, min_points: {config['dbscan']['min_points']}")
-    print(f"  Last updated: {config.get('updated_unix_s', 'unknown')}")
     
     return config
 
 
 def reload_config() -> dict:
     """
-    Reload configuration from Parameters.json without initialization.
+    Reload configuration from Parameters.json (for live parameter updates).
     
-    Useful for picking up interface changes during pipeline execution.
+    Used in Phase 2 concurrent pipeline to pick up interface changes without restart.
     
     Returns:
-        dict: Updated configuration dictionary.
+        dict: Configuration dictionary
+    
+    Raises:
+        FileNotFoundError: If Parameters.json is missing
     """
     if not PARAMETERS_PATH.exists():
         raise FileNotFoundError(

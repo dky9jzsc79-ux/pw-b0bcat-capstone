@@ -29,8 +29,7 @@
 # 5. Run the script:
 #    $ python3 read_tlv_terminal.py              # Basic mode - print detected objects
 #    $ python3 read_tlv_terminal.py --log        # Log all data to XLS file
-#    $ python3 read_tlv_terminal.py --raw        # Print raw TLV byte data (hex dump)
-#    $ python3 read_tlv_terminal.py --log --raw  # Both logging and raw output
+#    $ python3 read_tlv_terminal.py --stream     # Raw byte stream, no parsing (hex)
 #    $ python3 read_tlv_terminal.py --stop       # Stop sensor without reading
 #    $ python3 read_tlv_terminal.py --help       # Show help message
 #
@@ -59,7 +58,6 @@ xls_workbook = None
 xls_worksheet = None
 xls_filename = None
 xls_row = 2  # Start after header row
-raw_tlv_enabled = False
 
 # Constants
 maxBufferSize = 2**15
@@ -163,25 +161,24 @@ def saveXlsLog():
         xls_workbook.save(xls_filename)
         print(f"Data saved to: {xls_filename}")
 
-def printRawTlv(byteBuffer, length):
-    """Print raw TLV byte data to terminal."""
-    if not raw_tlv_enabled or length == 0:
-        return
+def streamRawBytes(Dataport):
+    """Stream raw bytes from serial port with no parsing.
     
+    Usage: python read_tlv_terminal.py --stream
+    """
     print("\n" + "="*80)
-    print(f"RAW TLV DATA ({length} bytes):")
-    print("-"*80)
+    print("RAW BYTE STREAM (no parsing) - Press Ctrl+C to stop")
+    print("="*80)
     
-    # Print in hex format, 16 bytes per line
-    for i in range(0, min(length, 256), 16):  # Limit to first 256 bytes
-        hex_str = ' '.join(f'{byteBuffer[i+j]:02X}' for j in range(min(16, length-i)))
-        ascii_str = ''.join(chr(byteBuffer[i+j]) if 32 <= byteBuffer[i+j] < 127 else '.' 
-                           for j in range(min(16, length-i)))
-        print(f"{i:04X}: {hex_str:<48} {ascii_str}")
-    
-    if length > 256:
-        print(f"... ({length - 256} more bytes)")
-    print("-"*80)
+    try:
+        while True:
+            if Dataport.in_waiting > 0:
+                data = Dataport.read(Dataport.in_waiting)
+                # Print as continuous hex stream
+                hex_str = ' '.join(f'{b:02X}' for b in data)
+                print(hex_str, end=' ', flush=True)
+    except KeyboardInterrupt:
+        print("\n\nStream stopped.")
 
 def parseConfigFile(configFileName):
     """Parse the configuration file to get radar parameters"""
@@ -305,9 +302,6 @@ def readAndParseData(Dataport, configParameters):
                     }
                     dataOK = 1
                     
-                    # Print raw TLV data if enabled
-                    printRawTlv(byteBuffer, totalPacketNumBytes)
-                    
                     # Print the detected objects to terminal
                     print("\n" + "="*80)
                     print(f"Frame: numDetObj = {numDetObj}, numTlv = {numTlv}, subFrame = {subFrameNumber}")
@@ -337,10 +331,7 @@ def readAndParseData(Dataport, configParameters):
 
     return dataOK, detObj
 
-def main(enable_logging=False, enable_raw=False):
-    global raw_tlv_enabled
-    raw_tlv_enabled = enable_raw
-    
+def main(enable_logging=False):
     # Initialize XLS logging if requested
     if enable_logging:
         if not initXlsLogging():
@@ -356,8 +347,6 @@ def main(enable_logging=False, enable_raw=False):
     print("IWR6843 Radar - TLV Terminal Reader")
     if enable_logging:
         print(f"Logging to XLS: ENABLED")
-    if enable_raw:
-        print(f"Raw TLV output: ENABLED")
     print("Press Ctrl+C to stop")
     print("="*80)
 
@@ -386,13 +375,24 @@ if __name__ == "__main__":
         print("Options:")
         print("  --stop    Stop the sensor without reading data")
         print("  --log     Log all data to an XLS file (requires openpyxl)")
-        print("  --raw     Print raw TLV byte data to terminal")
+        print("  --stream  Raw byte stream with NO parsing (continuous hex output)")
         print("  --help    Show this help message")
         sys.exit(0)
     
     if '--stop' in sys.argv:
         stopSensor()
+    elif '--stream' in sys.argv:
+        # Raw stream mode - no TLV parsing, just dump bytes
+        CLIport, Dataport = serialConfig(configFileName)
+        try:
+            streamRawBytes(Dataport)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            CLIport.write(('sensorStop\n').encode())
+            CLIport.close()
+            Dataport.close()
+            print("Sensor stopped and ports closed.")
     else:
         enable_logging = '--log' in sys.argv
-        enable_raw = '--raw' in sys.argv
-        main(enable_logging=enable_logging, enable_raw=enable_raw)
+        main(enable_logging=enable_logging)
