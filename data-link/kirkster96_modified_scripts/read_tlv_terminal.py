@@ -102,6 +102,7 @@ def stopSensor():
     except serial.SerialException as e:
         print(f"Error stopping sensor: {e}")
 
+
 def initXlsLogging():
     """Initialize XLS file for logging detected objects.
     
