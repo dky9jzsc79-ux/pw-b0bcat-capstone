@@ -1,20 +1,35 @@
 {
+  "_units": "All spatial values in meters (1.0 = 1 meter)",
+  "sensor": {
+    "height_m": 0.5,
+    "tilt_deg": -41.0,
+    "expected_ground_z_m": -0.5,
+    "max_range_m": 30.0,
+    "min_range_m": 0.65,
+    "fov_azimuth_deg": 55.0,
+    "fov_elevation_deg": 40.0,
+    "comment": "Realistic deployment: 0.5m height, -41\u00b0 tilt for 30m far edge / 0.65m near edge coverage"
+  },
   "ransac": {
-    "distance_threshold": 0.007619178082191781,
+    "distance_threshold": 0.02,
     "ransac_n": 3,
-    "num_iterations": 9
+    "num_iterations": 100,
+    "comment": "distance_threshold in meters"
   },
   "dbscan": {
-    "eps": 0.027805214723926382,
-    "min_points": 3
+    "eps": 0.5,
+    "min_points": 3,
+    "comment": "eps in meters - 50cm for sparse lunar-scale hazards (50pts on 5m crater)"
   },
   "thresholds": {
     "inlier_ratio": 0.65,
-    "voxel_size": 0.04,
-    "depth_window": 1.0,
+    "voxel_size": 0.5,
+    "depth_window": 2.0,
+    "min_hazard_size": 0.2,
     "hazard_width": 0.2,
     "slope_degrees": 35,
-    "depth_threshold": 0.04
+    "depth_threshold": 0.04,
+    "comment": "voxel=50cm for sparse 500pt/30m data (~9% coverage); depth_window=2m; min_hazard=20cm, slope=35deg per TDC-86"
   },
   "visualization": {
     "axes_limits": {
@@ -25,8 +40,8 @@
       "comment": "auto_scale=true fits to data (test mode), false uses fixed ranges (operational mode)"
     },
     "point_sizes": {
-      "ground": 3,
-      "noise": 4,
+      "ground": 5,
+      "noise": 8,
       "comment": "Point sizes in pixels for scatter plot"
     },
     "line_widths": {
@@ -42,9 +57,9 @@
     },
     "colors": {
       "ground": [
-        0.0,
-        0.8,
-        0.0
+        0.2,
+        0.4,
+        0.8
       ],
       "noise": [
         0.5,
@@ -62,13 +77,13 @@
         0.0
       ],
       "plane_surface": [
-        0.0,
-        1.0,
-        0.0
+        0.2,
+        0.4,
+        0.8
       ]
     },
     "alpha_values": {
-      "ground": 0.3,
+      "ground": 0.5,
       "noise": 0.6,
       "grid": 0.3,
       "plane_surface": 0.15
@@ -84,12 +99,5 @@
       "comment": "Initial camera viewing angle in degrees"
     }
   },
-  "updated_unix_s": 1763849971.165281,
-  "interface": {
-    "dbscan": {
-      "epsilon_m": 0.027805214723926382,
-      "min_points": 3
-    },
-    "ransac_distance_threshold_cm": 0.7619178082191781
-  }
+  "updated_unix_s": 1769904887.276494
 }

@@ -1,5 +1,4 @@
 """
-_________________LEGACY_________________
 3D visualization window for pipeline output.
 
 Creates matplotlib 3D scatter plots to visualize:
@@ -7,6 +6,12 @@ Creates matplotlib 3D scatter plots to visualize:
 - Noise points (grey)
 - Hazard bounding boxes (red for rocks, orange for craters)
 - Hazard summary information
+
+Coordinate System:
+- All coordinates in meters (1.0 = 1 meter)
+- Operational axes: X/Y range ±15m (30m total), Z range 0-10m
+- Sensor origin at (0, 0, 0.5) with ground at Z ≈ -0.5m
+- FOV: ±55° azimuth, ±40° elevation
 """
 
 import numpy as np
@@ -100,7 +105,7 @@ def create_visualization_figure(render_dict, config=None, figsize=(12, 10)):
     # Create title with hazard summary
     slope_status = 'HAZARDOUS' if hazard_summary['slope_hazard'] else 'SAFE'
     slope_angle = hazard_summary['slope_angle_deg']
-    num_craters = int(hazard_summary['crater_detected'])
+    num_craters = hazard_summary.get('num_crater_hazards', int(hazard_summary['crater_detected']))
     num_rocks = hazard_summary['num_rock_hazards']
     total_hazards = hazard_summary['total_hazards']
     

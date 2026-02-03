@@ -1,4 +1,7 @@
+###########################
 # git ignore holds temporary or  environment-specific files from repo
+###########################
+
 # Python compiled/artifacts
 __pycache__/
 *.py[cod]
@@ -11,12 +14,14 @@ venv-mac/
 
 # Local logs
 *.log
+.vscode/
+.github/
 
 # Test artifacts
 test_visualization.png
 test_*.png
 
-# Ignore the notebook checkpoints folder
+# Ignore this notebook checkpoints folder
 .ipynb_checkpoints/
 
 .vscode/
@@ -25,8 +30,11 @@ test_*.png
 GEMINI.md
 .github/
 
+# quick prompts
+prompt.md
+
 # hide mac os finder attributes
 .DS_Store
 
-# User-specific parameters
+# parameters are user specific
 Parameters.json

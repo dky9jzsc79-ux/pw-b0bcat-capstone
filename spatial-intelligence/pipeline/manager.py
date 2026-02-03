@@ -85,7 +85,10 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True):
     bbox_list, hazard_summary = classify_hazards(cluster_list, depth_map, plane_eq, grid_meta, config, verbose=verbose)
     
     # Stage 6: Prepare render dictionary for visualization
-    render_dict = generate_render_dict(ground_PC, noise_PC, bbox_list, hazard_summary, plane_eq, reliability_warning, verbose=verbose)
+    # Pass cluster points and negative points so hazard points are visible
+    render_dict = generate_render_dict(ground_PC, noise_PC, bbox_list, hazard_summary, plane_eq, 
+                                       reliability_warning, verbose=verbose,
+                                       cluster_list=cluster_list, negative_PC=negative_PC)
     
     if verbose:
         print("\n" + "="*60)

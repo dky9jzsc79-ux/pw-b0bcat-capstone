@@ -468,7 +468,7 @@ class StreamingIntegratedGUI:
 Slope: {slope_status}
   Angle: {summary['slope_angle_deg']:.1f}°
 
-Craters: {int(summary['crater_detected'])}
+Craters: {summary.get('num_crater_hazards', int(summary['crater_detected']))}
 
 Rocks: {summary['num_rock_hazards']}"""
         
