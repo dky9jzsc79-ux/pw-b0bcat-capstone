@@ -54,7 +54,7 @@ from pyqtgraph.Qt import QtGui
 from parser_mmw_demo import parser_one_mmw_demo_output_packet
 
 # Change the configuration file name
-configFileName = 'xwr68xxconfig.cfg'
+configFileName = 'xwr68xx_profile_2026_02_04T17_14_57_098.cfg'
 
 # Change the debug variable to use print()
 DEBUG = False

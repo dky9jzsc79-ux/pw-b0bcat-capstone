@@ -51,7 +51,7 @@ except ImportError:
     OPENPYXL_AVAILABLE = False
 
 # Change the configuration file name
-configFileName = 'profile_2026_01_24T01_43_13_860.cfg'
+configFileName = 'xwr68xx_profile_2026_02_04T17_14_57_098.cfg'
 
 # Global logging state
 xls_workbook = None
