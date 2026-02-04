@@ -28,6 +28,7 @@
 #
 # 5. Run the script:
 #    $ python3 read_tlv_terminal.py              # Basic mode - print detected objects
+#    $ python3 read_tlv_terminal.py --config myconfig.cfg  # Use a specific config file
 #    $ python3 read_tlv_terminal.py --log        # Log all data to XLS file
 #    $ python3 read_tlv_terminal.py --stream     # Raw byte stream, no parsing (hex)
 #    $ python3 read_tlv_terminal.py --stop       # Stop sensor without reading
@@ -38,6 +39,7 @@
 
 # ****************************************************************************
 
+import argparse
 import serial
 import time
 import numpy as np
@@ -50,8 +52,8 @@ try:
 except ImportError:
     OPENPYXL_AVAILABLE = False
 
-# Change the configuration file name
-configFileName = 'xwr68xx_profile_2026_02_04T17_14_57_098.cfg'
+# Default configuration file name
+DEFAULT_CONFIG_FILE = 'xwr68xx_profile_2026_02_04T17_14_57_098.cfg'
 
 # Global logging state
 xls_workbook = None
@@ -331,7 +333,7 @@ def readAndParseData(Dataport, configParameters):
 
     return dataOK, detObj
 
-def main(enable_logging=False):
+def main(configFileName, enable_logging=False):
     # Initialize XLS logging if requested
     if enable_logging:
         if not initXlsLogging():
@@ -367,21 +369,25 @@ def main(enable_logging=False):
         print("Sensor stopped and ports closed.")
 
 if __name__ == "__main__":
-    import sys
+    parser = argparse.ArgumentParser(
+        description='IWR6843 TLV Terminal Reader - Read and parse radar data',
+        formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument('--config', '-c', type=str, default=DEFAULT_CONFIG_FILE,
+                        help=f'Path to the radar configuration file (default: {DEFAULT_CONFIG_FILE})')
+    parser.add_argument('--stop', action='store_true',
+                        help='Stop the sensor without reading data')
+    parser.add_argument('--log', action='store_true',
+                        help='Log all data to an XLS file (requires openpyxl)')
+    parser.add_argument('--stream', action='store_true',
+                        help='Raw byte stream with NO parsing (continuous hex output)')
     
-    if '--help' in sys.argv or '-h' in sys.argv:
-        print("Usage: python read_tlv_terminal.py [OPTIONS]")
-        print("")
-        print("Options:")
-        print("  --stop    Stop the sensor without reading data")
-        print("  --log     Log all data to an XLS file (requires openpyxl)")
-        print("  --stream  Raw byte stream with NO parsing (continuous hex output)")
-        print("  --help    Show this help message")
-        sys.exit(0)
+    args = parser.parse_args()
+    configFileName = args.config
     
-    if '--stop' in sys.argv:
+    if args.stop:
         stopSensor()
-    elif '--stream' in sys.argv:
+    elif args.stream:
         # Raw stream mode - no TLV parsing, just dump bytes
         CLIport, Dataport = serialConfig(configFileName)
         try:
@@ -394,5 +400,4 @@ if __name__ == "__main__":
             Dataport.close()
             print("Sensor stopped and ports closed.")
     else:
-        enable_logging = '--log' in sys.argv
-        main(enable_logging=enable_logging)
+        main(configFileName, enable_logging=args.log)
