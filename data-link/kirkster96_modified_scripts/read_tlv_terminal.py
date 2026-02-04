@@ -50,7 +50,7 @@ from datetime import datetime
 from parser_mmw_demo import parser_one_mmw_demo_output_packet
 
 # Default configuration file name
-DEFAULT_CONFIG_FILE = 'xwr68xx_profile_2026_02_04T17_14_57_098.cfg'
+DEFAULT_CONFIG_FILE = 'profile_2026_01_24T01_43_13_860.cfg'
 
 # Global logging state
 csv_file = None
