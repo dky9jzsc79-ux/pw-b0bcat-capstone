@@ -14,13 +14,13 @@
 #    - Required Python packages installed
 #
 # 2. Install dependencies:
-#    $ pip install pyserial numpy openpyxl
+#    $ pip install pyserial numpy
 #
 # 3. Ensure the following files are in the same directory:
 #    - read_tlv_terminal.py (this file)
 #    - parser_mmw_demo.py (TLV parser module)
 #    - profile_2026_01_24T01_43_13_860.cfg (radar configuration file)
-#    You can change the configuration file by updating the configFileName variable in the script.
+#    You can change the configuration file using the --config argument.
 #
 # 4. Check your serial port names:
 #    $ ls /dev/ttyUSB*
@@ -28,7 +28,9 @@
 #
 # 5. Run the script:
 #    $ python3 read_tlv_terminal.py              # Basic mode - print detected objects
-#    $ python3 read_tlv_terminal.py --log        # Log all data to XLS file
+#    $ python3 read_tlv_terminal.py --config myconfig.cfg  # Use a specific config file
+#    $ python3 read_tlv_terminal.py --log        # Log all data to CSV file
+#    $ python3 read_tlv_terminal.py --log --commit  # Log to CSV and auto-commit to git
 #    $ python3 read_tlv_terminal.py --stream     # Raw byte stream, no parsing (hex)
 #    $ python3 read_tlv_terminal.py --stop       # Stop sensor without reading
 #    $ python3 read_tlv_terminal.py --help       # Show help message
@@ -38,26 +40,22 @@
 
 # ****************************************************************************
 
+import argparse
+import csv
 import serial
+import subprocess
 import time
 import numpy as np
 from datetime import datetime
 from parser_mmw_demo import parser_one_mmw_demo_output_packet
 
-try:
-    from openpyxl import Workbook
-    OPENPYXL_AVAILABLE = True
-except ImportError:
-    OPENPYXL_AVAILABLE = False
-
-# Change the configuration file name
-configFileName = 'profile_2026_01_24T01_43_13_860.cfg'
+# Default configuration file name
+DEFAULT_CONFIG_FILE = 'xwr68xx_profile_2026_02_04T17_14_57_098.cfg'
 
 # Global logging state
-xls_workbook = None
-xls_worksheet = None
-xls_filename = None
-xls_row = 2  # Start after header row
+csv_file = None
+csv_writer = None
+csv_filename = None
 
 # Constants
 maxBufferSize = 2**15
@@ -101,65 +99,79 @@ def stopSensor():
         print(f"Error stopping sensor: {e}")
 
 
-def initXlsLogging():
-    """Initialize XLS file for logging detected objects.
+def initCsvLogging():
+    """Initialize CSV file for logging detected objects.
     
     Usage: python read_tlv_terminal.py --log
     """
-    global xls_workbook, xls_worksheet, xls_filename, xls_row
+    global csv_file, csv_writer, csv_filename
     
-    if not OPENPYXL_AVAILABLE:
-        print("Error: openpyxl not installed. Run: pip install openpyxl")
-        return False
-    
-    xls_filename = f"radar_log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
-    xls_workbook = Workbook()
-    xls_worksheet = xls_workbook.active
-    xls_worksheet.title = "Radar Data"
+    csv_filename = f"radar_log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+    csv_file = open(csv_filename, 'w', newline='')
+    csv_writer = csv.writer(csv_file)
     
     # Write header row
     headers = ['Timestamp', 'Frame', 'ObjIdx', 'X(m)', 'Y(m)', 'Z(m)', 'V(m/s)', 
                'Range(m)', 'Azimuth(deg)', 'Elevation(deg)', 'SNR', 'Noise']
-    for col, header in enumerate(headers, 1):
-        xls_worksheet.cell(row=1, column=col, value=header)
+    csv_writer.writerow(headers)
     
-    xls_row = 2
-    print(f"Logging to: {xls_filename}")
+    print(f"Logging to: {csv_filename}")
     return True
 
-def logToXls(frameNum, numDetObj, detectedX_array, detectedY_array, detectedZ_array,
+def logToCsv(frameNum, numDetObj, detectedX_array, detectedY_array, detectedZ_array,
              detectedV_array, detectedRange_array, detectedAzimuth_array,
              detectedElevation_array, detectedSNR_array, detectedNoise_array):
-    """Log detected objects to XLS file."""
-    global xls_row
-    
-    if xls_worksheet is None:
+    """Log detected objects to CSV file."""
+    if csv_writer is None:
         return
     
     timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]
     
     for i in range(numDetObj):
-        xls_worksheet.cell(row=xls_row, column=1, value=timestamp)
-        xls_worksheet.cell(row=xls_row, column=2, value=frameNum)
-        xls_worksheet.cell(row=xls_row, column=3, value=i)
-        xls_worksheet.cell(row=xls_row, column=4, value=round(detectedX_array[i], 3))
-        xls_worksheet.cell(row=xls_row, column=5, value=round(detectedY_array[i], 3))
-        xls_worksheet.cell(row=xls_row, column=6, value=round(detectedZ_array[i], 3))
-        xls_worksheet.cell(row=xls_row, column=7, value=round(detectedV_array[i], 3))
-        xls_worksheet.cell(row=xls_row, column=8, value=round(detectedRange_array[i], 3))
-        xls_worksheet.cell(row=xls_row, column=9, value=round(detectedAzimuth_array[i], 2))
-        xls_worksheet.cell(row=xls_row, column=10, value=round(detectedElevation_array[i], 2))
-        xls_worksheet.cell(row=xls_row, column=11, value=int(detectedSNR_array[i]))
-        xls_worksheet.cell(row=xls_row, column=12, value=int(detectedNoise_array[i]))
-        xls_row += 1
+        row = [
+            timestamp,
+            frameNum,
+            i,
+            round(detectedX_array[i], 3),
+            round(detectedY_array[i], 3),
+            round(detectedZ_array[i], 3),
+            round(detectedV_array[i], 3),
+            round(detectedRange_array[i], 3),
+            round(detectedAzimuth_array[i], 2),
+            round(detectedElevation_array[i], 2),
+            int(detectedSNR_array[i]),
+            int(detectedNoise_array[i])
+        ]
+        csv_writer.writerow(row)
 
-def saveXlsLog():
-    """Save and close the XLS log file."""
-    global xls_workbook, xls_filename
+def saveCsvLog():
+    """Save and close the CSV log file."""
+    global csv_file, csv_filename
     
-    if xls_workbook is not None:
-        xls_workbook.save(xls_filename)
-        print(f"Data saved to: {xls_filename}")
+    if csv_file is not None:
+        csv_file.close()
+        print(f"Data saved to: {csv_filename}")
+
+def commitCsvLog():
+    """Commit the CSV log file to git."""
+    global csv_filename
+    
+    if csv_filename is None:
+        return
+    
+    try:
+        # Add the CSV file to git
+        subprocess.run(['git', 'add', csv_filename], check=True)
+        
+        # Commit with a descriptive message
+        commit_msg = f"Add radar log: {csv_filename}"
+        subprocess.run(['git', 'commit', '-m', commit_msg], check=True)
+        
+        print(f"Committed to git: {csv_filename}")
+    except subprocess.CalledProcessError as e:
+        print(f"Git commit failed: {e}")
+    except FileNotFoundError:
+        print("Git not found. Skipping commit.")
 
 def streamRawBytes(Dataport):
     """Stream raw bytes from serial port with no parsing.
@@ -312,8 +324,8 @@ def readAndParseData(Dataport, configParameters):
                     for i in range(numDetObj):
                         print(f"{i:<5} {detectedX_array[i]:<10.3f} {detectedY_array[i]:<10.3f} {detectedZ_array[i]:<10.3f} {detectedV_array[i]:<10.3f} {detectedRange_array[i]:<10.3f} {detectedAzimuth_array[i]:<12.2f} {detectedElevation_array[i]:<10.2f} {detectedSNR_array[i]:<8} {detectedNoise_array[i]:<8}")
                     
-                    # Log to XLS if enabled
-                    logToXls(subFrameNumber, numDetObj, detectedX_array, detectedY_array,
+                    # Log to CSV if enabled
+                    logToCsv(subFrameNumber, numDetObj, detectedX_array, detectedY_array,
                              detectedZ_array, detectedV_array, detectedRange_array,
                              detectedAzimuth_array, detectedElevation_array,
                              detectedSNR_array, detectedNoise_array)
@@ -331,10 +343,10 @@ def readAndParseData(Dataport, configParameters):
 
     return dataOK, detObj
 
-def main(enable_logging=False):
-    # Initialize XLS logging if requested
+def main(configFileName, enable_logging=False, auto_commit=False):
+    # Initialize CSV logging if requested
     if enable_logging:
-        if not initXlsLogging():
+        if not initCsvLogging():
             return
     
     # Configure the serial port
@@ -346,7 +358,9 @@ def main(enable_logging=False):
     print("\n" + "="*80)
     print("IWR6843 Radar - TLV Terminal Reader")
     if enable_logging:
-        print(f"Logging to XLS: ENABLED")
+        print(f"Logging to CSV: ENABLED")
+        if auto_commit:
+            print(f"Auto-commit to git: ENABLED")
     print("Press Ctrl+C to stop")
     print("="*80)
 
@@ -363,25 +377,33 @@ def main(enable_logging=False):
         CLIport.write(('sensorStop\n').encode())
         CLIport.close()
         Dataport.close()
-        saveXlsLog()
+        saveCsvLog()
+        if auto_commit and enable_logging:
+            commitCsvLog()
         print("Sensor stopped and ports closed.")
 
 if __name__ == "__main__":
-    import sys
+    parser = argparse.ArgumentParser(
+        description='IWR6843 TLV Terminal Reader - Read and parse radar data',
+        formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument('--config', '-c', type=str, default=DEFAULT_CONFIG_FILE,
+                        help=f'Path to the radar configuration file (default: {DEFAULT_CONFIG_FILE})')
+    parser.add_argument('--stop', action='store_true',
+                        help='Stop the sensor without reading data')
+    parser.add_argument('--log', action='store_true',
+                        help='Log all data to a CSV file')
+    parser.add_argument('--commit', action='store_true',
+                        help='Auto-commit the CSV log file to git when stopping (requires --log)')
+    parser.add_argument('--stream', action='store_true',
+                        help='Raw byte stream with NO parsing (continuous hex output)')
     
-    if '--help' in sys.argv or '-h' in sys.argv:
-        print("Usage: python read_tlv_terminal.py [OPTIONS]")
-        print("")
-        print("Options:")
-        print("  --stop    Stop the sensor without reading data")
-        print("  --log     Log all data to an XLS file (requires openpyxl)")
-        print("  --stream  Raw byte stream with NO parsing (continuous hex output)")
-        print("  --help    Show this help message")
-        sys.exit(0)
+    args = parser.parse_args()
+    configFileName = args.config
     
-    if '--stop' in sys.argv:
+    if args.stop:
         stopSensor()
-    elif '--stream' in sys.argv:
+    elif args.stream:
         # Raw stream mode - no TLV parsing, just dump bytes
         CLIport, Dataport = serialConfig(configFileName)
         try:
@@ -394,5 +416,4 @@ if __name__ == "__main__":
             Dataport.close()
             print("Sensor stopped and ports closed.")
     else:
-        enable_logging = '--log' in sys.argv
-        main(enable_logging=enable_logging)
+        main(configFileName, enable_logging=args.log, auto_commit=args.commit)
