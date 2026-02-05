@@ -31,16 +31,6 @@ Test data generation uses **realistic deployment parameters** derived from IWR68
 
 The -41° tilt angle was calculated to achieve exactly 30m far-edge coverage while minimizing the near-edge blind spot:
 
-```
-         Sensor @ 0.5m, tilted 41° down
-              \  |  /
-               \ | /  ±40° elevation FoV
-                \|/
-    ____________|_________________________________________ Ground
-              0.65m                                    30m
-              (near)                                   (far)
-```
-
 All test PointClouds are generated within this sensor cone with 500 points unless stated otherwise.
 
 ## **Decision**

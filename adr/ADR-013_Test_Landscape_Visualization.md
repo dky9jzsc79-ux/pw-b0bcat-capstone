@@ -7,7 +7,7 @@ Domain: Software
 
 ## **Context**
 
-The project includes a comprehensive test data generator (`test_data_gen.py`) that creates synthetic point cloud landscapes for verification testing. However, developers and testers had no graphical way to visualize these generated test scenes in real-time. They could only run the automated test suite and view results via console output.
+The project includes a comprehensive test data generator (`test_data_gen.py`) that creates synthetic point cloud landscapes for verification testing. However, testers had no graphical way to visualize these generated test scenes in real-time. They could only run the automated test suite and view results via console output.
 
 This limitation made it difficult to:
 - Visually verify that generated test landscapes looked correct
