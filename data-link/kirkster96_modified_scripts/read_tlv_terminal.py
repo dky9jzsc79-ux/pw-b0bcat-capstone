@@ -43,6 +43,13 @@ import time
 import numpy as np
 from datetime import datetime
 from parser_mmw_demo import parser_one_mmw_demo_output_packet
+from queue import Queue, Full
+
+try:
+    import open3d as o3d
+    OPEN3D_AVAILABLE = True
+except ImportError:
+    OPEN3D_AVAILABLE = False
 
 try:
     from openpyxl import Workbook
@@ -152,6 +159,22 @@ def logToXls(frameNum, numDetObj, detectedX_array, detectedY_array, detectedZ_ar
         xls_worksheet.cell(row=xls_row, column=11, value=int(detectedSNR_array[i]))
         xls_worksheet.cell(row=xls_row, column=12, value=int(detectedNoise_array[i]))
         xls_row += 1
+
+def to_xyz_array(x, y, z):
+    """Return an (N,3) float32 array from x/y/z lists."""
+    if len(x) == 0:
+        return np.empty((0, 3), dtype=np.float32)
+    return np.column_stack((x, y, z)).astype(np.float32, copy=False)
+
+def xyz_to_pointcloud(xyz: np.ndarray):
+    """Convert (N,3) array to Open3D PointCloud."""
+    if not OPEN3D_AVAILABLE:
+        raise RuntimeError("open3d not installed. Run: pip install open3d")
+    pcd = o3d.geometry.PointCloud()
+    if xyz.size:
+        # Open3D expects float64
+        pcd.points = o3d.utility.Vector3dVector(xyz.astype(np.float64, copy=False))
+    return pcd
 
 def saveXlsLog():
     """Save and close the XLS log file."""
@@ -288,6 +311,7 @@ def readAndParseData(Dataport, configParameters):
                 detectedNoise_array = parser_one_mmw_demo_output_packet(byteBuffer, byteBufferLength, False)
 
                 if parser_result == 0:
+                    xyz = to_xyz_array(detectedX_array, detectedY_array, detectedZ_array)
                     detObj = {
                         "numObj": numDetObj,
                         "x": detectedX_array,
@@ -298,7 +322,8 @@ def readAndParseData(Dataport, configParameters):
                         "azimuth": detectedAzimuth_array,
                         "elevation": detectedElevation_array,
                         "snr": detectedSNR_array,
-                        "noise": detectedNoise_array
+                        "noise": detectedNoise_array,
+                        "xyz": xyz
                     }
                     dataOK = 1
                     
@@ -331,7 +356,7 @@ def readAndParseData(Dataport, configParameters):
 
     return dataOK, detObj
 
-def main(enable_logging=False):
+def main(enable_logging=False, data_queue: Queue = None):
     # Initialize XLS logging if requested
     if enable_logging:
         if not initXlsLogging():
@@ -354,6 +379,17 @@ def main(enable_logging=False):
         while True:
             # Read and parse the data
             dataOK, detObj = readAndParseData(Dataport, configParameters)
+
+            if dataOK and data_queue is not None:
+                try:
+                    pcd = xyz_to_pointcloud(detObj["xyz"])
+                    try:
+                        data_queue.put(pcd, timeout=0.01)
+                    except Full:
+                        pass
+                except RuntimeError as e:
+                    print(f"Error: {e}")
+                    data_queue = None
             
             # Small delay to avoid overwhelming the CPU
             time.sleep(0.03)  # ~30ms delay between reads
