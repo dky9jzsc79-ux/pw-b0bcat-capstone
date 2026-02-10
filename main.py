@@ -56,6 +56,12 @@ Examples:
   python main.py --continuous-gui --frames 50 --rate 4.0   # Limited run with live visualization
   python main.py --continuous-gui --infinite --rate 10.0   # High-speed infinite mode
   
+  # Live UART radar mode (requires IWR6843 hardware)
+  python main.py --continuous --live                        # Live radar, console only
+  python main.py --continuous-gui --live --infinite          # Live radar with GUI, run forever
+  python main.py --continuous-gui --live --config my.cfg    # Custom radar config
+  python main.py --continuous-gui --live --cli-port /dev/ttyACM0 --data-port /dev/ttyACM1
+
   # Test landscape visualizer - View generated test scenes
   python main.py --test-viz                         # Launch with default 'mixed' scene
   python main.py --test-viz --scene flat            # Start with flat ground scene
@@ -128,9 +134,57 @@ Examples:
         action='store_true',
         help='Start test visualizer in auto-cycle mode'
     )
+    parser.add_argument(
+        '--live',
+        action='store_true',
+        help='Use live UART radar data instead of simulated .pcd frames (requires --continuous or --continuous-gui)'
+    )
+    parser.add_argument(
+        '--config',
+        type=str,
+        default=None,
+        help='Path to radar sensor config file for --live mode (default: data-link default)'
+    )
+    parser.add_argument(
+        '--cli-port',
+        type=str,
+        default='/dev/ttyUSB0',
+        help='CLI serial port for --live mode (default: /dev/ttyUSB0)'
+    )
+    parser.add_argument(
+        '--data-port',
+        type=str,
+        default='/dev/ttyUSB1',
+        help='Data serial port for --live mode (default: /dev/ttyUSB1)'
+    )
     
     args = parser.parse_args()
     
+    # Validate --live flag usage
+    if args.live and not (args.continuous or args.continuous_gui):
+        print("❌ ERROR: --live requires --continuous or --continuous-gui")
+        return 1
+
+    # Build live producer if requested
+    live_producer = None
+    if args.live:
+        try:
+            sys.path.insert(0, str(_PROJECT_ROOT / "data-link" / "kirkster96_modified_scripts"))
+            from read_tlv_terminal import UartFrameProducer
+            config_file = args.config or str(
+                _PROJECT_ROOT / "data-link" / "kirkster96_modified_scripts"
+                / "profile_2026_01_24T01_43_13_860.cfg"
+            )
+            live_producer = UartFrameProducer(
+                config_file=config_file,
+                cli_port=args.cli_port,
+                data_port=args.data_port,
+            )
+            print(f"✓ Live UART producer configured (config={config_file})")
+        except ImportError as e:
+            print(f"❌ ERROR: Could not import UartFrameProducer: {e}")
+            return 1
+
     print("PointCloud Hazard Detection Pipeline")
     print("="*60)
     
@@ -193,7 +247,8 @@ Examples:
                 frame_rate=args.rate,
                 max_frames=max_frames,
                 parallel=not args.sequential,
-                config_reload_interval=5.0
+                config_reload_interval=5.0,
+                producer=live_producer
             )
             return 0
         except KeyboardInterrupt:
@@ -215,7 +270,8 @@ Examples:
                 frame_rate=args.rate,
                 max_frames=max_frames,
                 parallel=not args.sequential,
-                config_reload_interval=5.0
+                config_reload_interval=5.0,
+                producer=live_producer
             )
             return 0
         except KeyboardInterrupt:

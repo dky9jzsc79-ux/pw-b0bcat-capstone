@@ -13,7 +13,8 @@ def run_continuous_mode_with_gui(
     frame_rate=4.0,
     max_frames=None,
     parallel=True,
-    config_reload_interval=5.0
+    config_reload_interval=5.0,
+    producer=None
 ):
     """
     Run continuous streaming mode with real-time GUI visualization.
@@ -24,6 +25,8 @@ def run_continuous_mode_with_gui(
         max_frames: Maximum frames to process (None for infinite)
         parallel: Use parallel execution for Stages 3 & 4
         config_reload_interval: Seconds between config reloads
+        producer: Optional pre-configured frame producer (e.g. UartFrameProducer).
+                  If None, a simulated FrameProducer is created from pcd_path.
     """
     
     print("\n" + "="*60)
@@ -55,7 +58,8 @@ def run_continuous_mode_with_gui(
     render_queue.put(initial_render_dict)
     
     # Start producer thread with pause_event
-    producer = FrameProducer(pcd_path, frame_rate=frame_rate, add_noise=False)
+    if producer is None:
+        producer = FrameProducer(pcd_path, frame_rate=frame_rate, add_noise=False)
     producer_thread = threading.Thread(
         target=producer.run_threaded,
         args=(data_queue, max_frames, stop_event, pause_event),
@@ -154,7 +158,8 @@ def run_continuous_mode(
     frame_rate=4.0,
     max_frames=None,
     parallel=True,
-    config_reload_interval=5.0
+    config_reload_interval=5.0,
+    producer=None
 ):
     """
     Run pipeline in continuous streaming mode with producer/consumer pattern.
@@ -165,6 +170,8 @@ def run_continuous_mode(
         max_frames: Maximum frames to process (None for infinite)
         parallel: Use parallel execution for Stages 3 & 4
         config_reload_interval: Seconds between config reloads
+        producer: Optional pre-configured frame producer (e.g. UartFrameProducer).
+                  If None, a simulated FrameProducer is created from pcd_path.
     """
     
     print("\n" + "="*60)
@@ -187,7 +194,8 @@ def run_continuous_mode(
     last_config_reload = time.time()
     
     # Start producer thread
-    producer = FrameProducer(pcd_path, frame_rate=frame_rate, add_noise=False)
+    if producer is None:
+        producer = FrameProducer(pcd_path, frame_rate=frame_rate, add_noise=False)
     # Use very high limit for infinite mode
     producer_max_frames = 999999999 if max_frames is None else max_frames
     producer_thread = threading.Thread(

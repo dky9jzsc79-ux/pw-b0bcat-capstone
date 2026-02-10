@@ -118,11 +118,11 @@ data_queue = LifoQueue(maxsize=10)
 
 ### **Merge Checklist**
 
-- [ ] Data-Link: Implement `UartFrameProducer` class with `run_threaded()` interface
-- [ ] Data-Link: Add `stop_event` and `pause_event` handling to UART read loop
-- [ ] Spatial-Intelligence: Change `Queue` → `LifoQueue` in `runners.py`
-- [ ] Spatial-Intelligence: Update imports in `runners.py`
-- [ ] Integration: Create factory function to select producer (simulation vs. UART)
+- [x] Data-Link: Implement `UartFrameProducer` class with `run_threaded()` interface
+- [x] Data-Link: Add `stop_event` and `pause_event` handling to UART read loop
+- [x] Spatial-Intelligence: Change `Queue` → `LifoQueue` in `runners.py`
+- [x] Spatial-Intelligence: Update imports in `runners.py`
+- [x] Integration: Create factory function to select producer (simulation vs. UART)
 - [ ] Integration: Test with captured TLV data or live hardware
 - [ ] Integration: Verify frame rate meets 4 Hz target
 
