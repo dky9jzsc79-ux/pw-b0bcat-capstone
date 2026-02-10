@@ -43,7 +43,7 @@ import time
 import numpy as np
 from datetime import datetime
 from parser_mmw_demo import parser_one_mmw_demo_output_packet
-from queue import Queue, Full
+from queue import Full
 
 try:
     import open3d as o3d
@@ -175,6 +175,57 @@ def xyz_to_pointcloud(xyz: np.ndarray):
         # Open3D expects float64
         pcd.points = o3d.utility.Vector3dVector(xyz.astype(np.float64, copy=False))
     return pcd
+
+class UartFrameProducer:
+    """Drop-in replacement for FrameProducer using live UART data.
+
+    Implements the same ``run_threaded`` interface as
+    ``spatial-intelligence/pipeline/data_producer.FrameProducer`` so it can be
+    used interchangeably in the pipeline runner (see ADR-016).
+    """
+
+    def __init__(self, config_file: str, cli_port: str = '/dev/ttyUSB0',
+                 data_port: str = '/dev/ttyUSB1'):
+        self.config_file = config_file
+        self.cli_port = cli_port
+        self.data_port = data_port
+        self.running = False
+
+    def run_threaded(self, data_queue, max_frames=None, stop_event=None,
+                     pause_event=None):
+        """Match FrameProducer.run_threaded signature."""
+        CLIport, Dataport = serialConfig(self.config_file)
+        configParameters = parseConfigFile(self.config_file)
+        self.running = True
+        frames_produced = 0
+
+        try:
+            while self.running:
+                if stop_event and stop_event.is_set():
+                    break
+                if pause_event and pause_event.is_set():
+                    time.sleep(0.1)
+                    continue
+                if max_frames is not None and frames_produced >= max_frames:
+                    break
+
+                dataOK, detObj = readAndParseData(Dataport, configParameters)
+                if dataOK:
+                    pcd = xyz_to_pointcloud(detObj["xyz"])
+                    try:
+                        data_queue.put(pcd, timeout=0.01)
+                        frames_produced += 1
+                    except Full:
+                        pass  # Queue full, LIFO will keep newest
+        finally:
+            CLIport.write(('sensorStop\n').encode())
+            CLIport.close()
+            Dataport.close()
+
+    def stop(self):
+        """Stop the producer (for threaded mode)."""
+        self.running = False
+
 
 def saveXlsLog():
     """Save and close the XLS log file."""
@@ -356,7 +407,7 @@ def readAndParseData(Dataport, configParameters):
 
     return dataOK, detObj
 
-def main(enable_logging=False, data_queue: Queue = None):
+def main(enable_logging=False, data_queue=None):
     # Initialize XLS logging if requested
     if enable_logging:
         if not initXlsLogging():
