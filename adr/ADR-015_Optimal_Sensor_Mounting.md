@@ -1,7 +1,8 @@
 # **ADR-015: Optimal Sensor Mounting Configuration**
 
 Date: 2026-01-31  
-Deciders: Mason  
+Deciders: Team
+
 Domain: Hardware / System Configuration
 
 ## **Context**
@@ -71,22 +72,6 @@ Near edge calculation:
 $$R_{near} = \frac{0.5}{\sin(41° + 40°)} = \frac{0.5}{\sin(81°)} = \frac{0.5}{0.988} \approx 0.51m$$
 
 *Note: Practical minimum is ~0.65m due to near-field antenna effects.*
-
-#### Coverage Diagram
-
-```
-                    Sensor @ 0.5m
-                    Tilt: -41° (downward)
-                         |
-                        \|/
-                    ±40° \ | / elevation FoV
-                          \|/
-    ______________________\|/___________________________________ Ground (Z=0)
-                        0.65m                              30m
-                        (near)                             (far)
-    
-    <------ Azimuth coverage: ±55° (110° total) ------>
-```
 
 #### Ground Coverage Area
 
@@ -159,7 +144,7 @@ Test suite (ADR-012) re-verified with realistic parameters — all 20 tests pass
 ## **References**
 
 - IWR6843LEVM Product Specification (TI)
-- Spec_limitations.pdf (Project hardware constraints document)
+- Project hardware constraints in Product Spec
 - ADR-012: Verification Test Suite Architecture
 - ADR-013: Test Landscape Visualization Mode
 - ADR-014: Slope Compensation and Sparse Data Handling
