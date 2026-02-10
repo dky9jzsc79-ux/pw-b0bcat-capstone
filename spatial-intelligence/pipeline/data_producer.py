@@ -250,6 +250,35 @@ class FrameProducer:
         }
 
 
+def create_producer(mode: str = "simulation", **kwargs):
+    """Factory function to create a frame producer.
+
+    Selects between the simulation ``FrameProducer`` (reads from a ``.pcd``
+    file) and the live ``UartFrameProducer`` (reads UART data from the
+    IWR6843 radar).  See ADR-016 for details.
+
+    Args:
+        mode: ``"simulation"`` or ``"uart"``.
+        **kwargs: Forwarded to the chosen producer constructor.
+            For ``"simulation"``: ``pcd_path``, ``frame_rate``, ``add_noise``, ``noise_stddev``.
+            For ``"uart"``: ``config_file``, ``cli_port``, ``data_port``.
+
+    Returns:
+        A producer instance with a ``run_threaded()`` method.
+    """
+    if mode == "simulation":
+        return FrameProducer(**kwargs)
+    elif mode == "uart":
+        import sys as _sys
+        _uart_path = str(Path(__file__).parent.parent.parent / "data-link" / "kirkster96_modified_scripts")
+        if _uart_path not in _sys.path:
+            _sys.path.insert(0, _uart_path)
+        from read_tlv_terminal import UartFrameProducer
+        return UartFrameProducer(**kwargs)
+    else:
+        raise ValueError(f"Unknown producer mode: {mode!r}. Use 'simulation' or 'uart'.")
+
+
 def test_producer(pcd_path: str = 'golden_test_data.pcd', max_frames: int = 20):
     """
     Test the frame producer with simple iteration.
