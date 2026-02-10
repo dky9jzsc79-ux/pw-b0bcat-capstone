@@ -194,7 +194,15 @@ class UartFrameProducer:
     def run_threaded(self, data_queue, max_frames=None, stop_event=None,
                      pause_event=None):
         """Match FrameProducer.run_threaded signature."""
-        CLIport, Dataport = serialConfig(self.config_file)
+        CLIport = None
+        Dataport = None
+        try:
+            CLIport, Dataport = serialConfig(self.config_file)
+        except Exception as e:
+            raise RuntimeError(
+                f"UartFrameProducer: failed to open serial ports "
+                f"(config={self.config_file}): {e}"
+            ) from e
         configParameters = parseConfigFile(self.config_file)
         self.running = True
         frames_produced = 0
@@ -218,9 +226,11 @@ class UartFrameProducer:
                     except Full:
                         pass  # Queue full, LIFO will keep newest
         finally:
-            CLIport.write(('sensorStop\n').encode())
-            CLIport.close()
-            Dataport.close()
+            if CLIport is not None:
+                CLIport.write(('sensorStop\n').encode())
+                CLIport.close()
+            if Dataport is not None:
+                Dataport.close()
 
     def stop(self):
         """Stop the producer (for threaded mode)."""

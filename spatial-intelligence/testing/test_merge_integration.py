@@ -11,6 +11,7 @@ Usage:
 """
 
 import inspect
+import re
 import sys
 import threading
 import time
@@ -48,8 +49,6 @@ class TestLifoQueueCompliance:
         """Both runner functions must instantiate data_queue as LifoQueue."""
         runners_path = Path(__file__).parent.parent / "pipeline" / "runners.py"
         source = runners_path.read_text()
-        # There should be no 'data_queue = Queue(' (FIFO) remaining
-        import re
         fifo_pattern = re.compile(r'data_queue\s*=\s*Queue\(')
         matches = fifo_pattern.findall(source)
         assert len(matches) == 0, (
