@@ -2,7 +2,7 @@ import time
 import threading
 import sys
 import open3d as o3d
-from queue import Queue, Empty
+from queue import Queue, LifoQueue, Empty
 from pipeline.data_producer import FrameProducer
 from pipeline.config_loader import load_config, reload_config
 from pipeline.manager import process_frame
@@ -40,7 +40,7 @@ def run_continuous_mode_with_gui(
     print("="*60)
     
     # Initialize queues and events
-    data_queue = Queue(maxsize=10)
+    data_queue = LifoQueue(maxsize=10)  # LIFO per ADR-003: operator sees newest frame
     render_queue = Queue(maxsize=50)  # Larger for GUI display
     stop_event = threading.Event()
     pause_event = threading.Event()  # Controls producer pause state
@@ -178,7 +178,7 @@ def run_continuous_mode(
     print("="*60)
     
     # Initialize queues
-    data_queue = Queue(maxsize=10)  # Incoming frames
+    data_queue = LifoQueue(maxsize=10)  # LIFO per ADR-003: operator sees newest frame
     render_queue = Queue(maxsize=10)  # Outgoing results
     stop_event = threading.Event()
     

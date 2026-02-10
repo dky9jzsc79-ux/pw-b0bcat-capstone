@@ -2,6 +2,13 @@
 Ground plane segmentation and pre-cluster filtering.
 
 Stages 1 & 2 of the PointCloud processing pipeline.
+
+Coordinate System (TDC-86 spec):
+- All spatial values in meters (1.0 = 1 meter)
+- Sensor mounted at Z = +0.5m above ground
+- Expected ground plane at Z = -0.5m relative to sensor origin
+- Max operational range: 30m
+- Voxel size: 4cm (0.04m)
 """
 
 import numpy as np
@@ -20,9 +27,14 @@ def segment_and_filter(pcd_frame, config, verbose=True):
     Stage 1: Uses RANSAC to segment ground plane from point cloud.
     Stage 2: Splits non-ground points into positive (above) and negative (below) sets.
     
+    Coordinate assumptions (TDC-86 spec):
+    - Sensor at Z = +sensor.height_m (default 0.5m)
+    - Ground expected at Z = sensor.expected_ground_z_m (default -0.5m relative to sensor)
+    - All distances in meters
+    
     Args:
         pcd_frame: Open3D PointCloud object containing the frame to process
-        config: Configuration dictionary with 'ransac' and 'thresholds' sections
+        config: Configuration dictionary with 'ransac', 'thresholds', and 'sensor' sections
         verbose: Print detailed output (default: True)
     
     Returns:

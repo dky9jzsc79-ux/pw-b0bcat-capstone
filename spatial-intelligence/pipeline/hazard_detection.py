@@ -2,11 +2,18 @@
 Positive and negative hazard detection.
 
 Stages 3 & 4 of the PointCloud processing pipeline.
+
+Spatial Parameters (TDC-86 spec):
+- All values in meters (1.0 = 1 meter)
+- Voxel size: 4cm (0.04m)
+- Max operational range: 30m
+- Minimum detectable hazard: 20cm (0.20m)
+- Uses sparse grid representation to handle 30m range efficiently
 """
 
 import numpy as np
 import open3d as o3d
-from scipy.ndimage import grey_dilation, distance_transform_edt
+from scipy.ndimage import grey_dilation
 
 
 def detect_positive_hazards(positive_points_PC, config, verbose=True):
@@ -170,9 +177,12 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
     if verbose:
         print(f"     Partial measurements added: {measurements_added}")
     
-    # 3) Generate baseline map via grey_dilation
+    # 3) Generate baseline map via grey_dilation with slope compensation
+    # Per ADR-005: The baseline should represent the expected surface WITHOUT craters.
+    # For sloped terrain, pure dilation exaggerates depths on the low side.
+    # Solution: Compute deviation from plane, dilate that, then add back plane heights.
     if verbose:
-        print("  3. Generating baseline map via grey_dilation...")
+        print("  3. Generating baseline map via grey_dilation (slope-compensated)...")
     
     window_size_vox = max(1, int(round(depth_window_m / voxel_size)))
     if window_size_vox % 2 == 0:
@@ -180,26 +190,39 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
     if verbose:
         print(f"     Dilation window: {depth_window_m:.2f} m = {window_size_vox} cells")
     
-    height_map_for_dilation = height_map_2d.copy()
+    # Compute expected plane heights for all grid cells
+    a, b, c, d = plane_equation
+    yi_grid, xi_grid = np.mgrid[0:grid_y_size, 0:grid_x_size]
+    world_x_grid = min_bound[0] + xi_grid * voxel_size
+    world_y_grid = min_bound[1] + yi_grid * voxel_size
     
+    if abs(c) < 1e-8:
+        plane_z_grid = np.full((grid_y_size, grid_x_size), np.median(ground_points[:, 2]))
+    else:
+        plane_z_grid = -(a * world_x_grid + b * world_y_grid + d) / c
+    
+    # Fill NaN cells with plane estimates for dilation input
+    height_map_for_dilation = height_map_2d.copy()
     nan_mask_for_filling = np.isnan(height_map_for_dilation)
     if np.any(nan_mask_for_filling):
-        yi_nan, xi_nan = np.where(nan_mask_for_filling)
-        world_x_nan = min_bound[0] + xi_nan * voxel_size
-        world_y_nan = min_bound[1] + yi_nan * voxel_size
-        a, b, c, d = plane_equation
-        if abs(c) < 1e-8:
-            plane_z = np.median(ground_points[:, 2])
-            expected_z = np.full_like(world_x_nan, plane_z, dtype=float)
-        else:
-            expected_z = -(a * world_x_nan + b * world_y_nan + d) / c
-        height_map_for_dilation[nan_mask_for_filling] = expected_z
+        height_map_for_dilation[nan_mask_for_filling] = plane_z_grid[nan_mask_for_filling]
         if verbose:
             print(f"     Filled {int(np.sum(nan_mask_for_filling))} NaN cells with plane estimates")
     
-    baseline_map_2d = grey_dilation(height_map_for_dilation, size=(window_size_vox, window_size_vox))
+    # Compute deviation from plane (positive = above plane, negative = below)
+    deviation_map = height_map_for_dilation - plane_z_grid
     
-    # 4) Initial depth map
+    # Apply dilation to the deviation map (finds local maximum deviation above plane)
+    # This isolates craters (negative deviations) from slope effects
+    deviation_dilated = grey_dilation(deviation_map, size=(window_size_vox, window_size_vox))
+    
+    # Baseline = plane + dilated deviation (what surface would be without craters)
+    baseline_map_2d = plane_z_grid + deviation_dilated
+    
+    # Track which cells have actual measurements (ground or negative points)
+    measured_cells = ~np.isnan(height_map_2d)
+    
+    # 4) Initial depth map (baseline - measured heights)
     if verbose:
         print("  4. Computing initial depth map...")
     
@@ -207,27 +230,40 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
     nan_mask = np.isnan(depth_map_init)
     
     if verbose:
-        print(f"     Unmeasured cells to infer: {int(np.sum(nan_mask))}")
+        print(f"     Measured cells: {int(np.sum(measured_cells))}")
+        print(f"     Unmeasured cells (NaN): {int(np.sum(nan_mask))}")
     
-    # 5) Infer depth for remaining NaN areas
+    # 5) Handle NaN and depth map processing (ADR-005 compliance)
+    # Key insight per ADR-005: Only cells with ACTUAL MEASUREMENTS showing depth
+    # below baseline should indicate craters. NaN cells are UNKNOWN, not hazards.
+    # 
+    # However, crater walls are often sparse - measured points have gaps between them.
+    # To properly detect a contiguous crater region from sparse measurements:
+    # 1. Compute depth only where we have measurements
+    # 2. Apply small dilation to bridge tiny gaps between measured crater points
+    # 3. Keep zeros for truly unmeasured regions (no hazard inference)
     if verbose:
-        print("  5. Inferring depths for unseen areas...")
+        print("  5. Processing depth map with measurement awareness...")
     
-    epsilon = 0.01
-    inferred_depth_value = depth_threshold + epsilon
     depth_map_2d = depth_map_init.copy()
     
-    if np.any(nan_mask):
-        measured_mask = ~nan_mask & ~np.isnan(depth_map_init)
-        if np.any(measured_mask):
-            idx = distance_transform_edt(nan_mask, return_distances=False, return_indices=True)
-            nearest_y = idx[0]
-            nearest_x = idx[1]
-            depth_map_2d[nan_mask] = depth_map_init[nearest_y[nan_mask], nearest_x[nan_mask]]
-            still_nan = np.isnan(depth_map_2d)
-            depth_map_2d[still_nan] = inferred_depth_value
-        else:
-            depth_map_2d[nan_mask] = inferred_depth_value
+    # Clamp negative depths to zero (baseline below actual = not a crater)
+    depth_map_2d = np.maximum(np.nan_to_num(depth_map_2d, nan=0.0), 0.0)
+    
+    # Apply morphological closing to bridge gaps between sparse crater measurements
+    # This connects nearby depth-exceeding cells without creating false positives in 
+    # regions with no measurements at all.
+    # Kernel size should be ~2x the expected gap between sparse measurements
+    # For typical crater data at 4cm voxels with ~10% coverage, use 7x7 (~28cm bridging)
+    from scipy.ndimage import grey_dilation as depth_dilation, grey_erosion
+    closing_kernel = 7  # ~28cm bridging distance at 4cm voxels
+    depth_dilated = depth_dilation(depth_map_2d, size=(closing_kernel, closing_kernel))
+    depth_closed = grey_erosion(depth_dilated, size=(closing_kernel, closing_kernel))
+    
+    # Only use the closed result where original had some signal nearby
+    # Use same kernel to track measurement proximity
+    measurement_dilated = grey_dilation(measured_cells.astype(float), size=(closing_kernel, closing_kernel)) > 0
+    depth_map_2d = np.where(measurement_dilated, depth_closed, 0.0)
     
     depth_map_array = depth_map_2d.flatten()
     
@@ -235,9 +271,14 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
     max_idx_flat = int(np.argmax(depth_map_2d))
     crater_grid_y, crater_grid_x = np.unravel_index(max_idx_flat, depth_map_2d.shape)
     
+    # Calculate ground coverage ratio for reliability assessment
+    total_cells = grid_x_size * grid_y_size
+    ground_coverage_ratio = np.sum(measured_cells) / total_cells if total_cells > 0 else 0.0
+    
     if verbose:
         print(f"  ✓ Stage 4 complete: Hybrid depth map computed")
         print(f"     Depth map size: {depth_map_2d.shape[1]} x {depth_map_2d.shape[0]} = {depth_map_2d.size}")
+        print(f"     Ground coverage: {np.sum(measured_cells)}/{total_cells} ({ground_coverage_ratio*100:.1f}%)")
         print(f"     Max depth: {np.max(depth_map_2d):.3f}m at grid (x={crater_grid_x}, y={crater_grid_y})")
     
     # Package metadata for Stage 5
@@ -248,7 +289,8 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
         'height_map_2d': height_map_2d,
         'voxel_size': voxel_size,
         'crater_grid_x': crater_grid_x,
-        'crater_grid_y': crater_grid_y
+        'crater_grid_y': crater_grid_y,
+        'ground_coverage_ratio': ground_coverage_ratio
     }
     
     return depth_map_array, grid_metadata
