@@ -6,6 +6,7 @@ from queue import Queue, LifoQueue, Empty
 from pipeline.data_producer import FrameProducer
 from pipeline.config_loader import load_config, reload_config
 from pipeline.manager import process_frame
+from pipeline.rendering import generate_passthrough_render_dict
 from interface.streaming_gui import launch_streaming_gui
 
 def run_continuous_mode_with_gui(
@@ -14,7 +15,8 @@ def run_continuous_mode_with_gui(
     max_frames=None,
     parallel=True,
     config_reload_interval=5.0,
-    producer=None
+    producer=None,
+    passthrough=False
 ):
     """
     Run continuous streaming mode with real-time GUI visualization.
@@ -27,10 +29,13 @@ def run_continuous_mode_with_gui(
         config_reload_interval: Seconds between config reloads
         producer: Optional pre-configured frame producer (e.g. UartFrameProducer).
                   If None, a simulated FrameProducer is created from pcd_path.
+        passthrough: If True, render raw PointCloud frames without pipeline processing.
     """
     
     print("\n" + "="*60)
     print("CONTINUOUS STREAMING MODE WITH GUI")
+    if passthrough:
+        print("  ** PASSTHROUGH MODE: Pipeline processing bypassed **")
     print("="*60)
     print(f"Configuration:")
     print(f"  - Frame rate: {frame_rate} Hz")
@@ -54,7 +59,10 @@ def run_continuous_mode_with_gui(
     # Process first frame for initial display
     print("\nProcessing initial frame for GUI...")
     pcd_frame = o3d.io.read_point_cloud(str(pcd_path))
-    initial_render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
+    if passthrough:
+        initial_render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
+    else:
+        initial_render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
     render_queue.put(initial_render_dict)
     
     # Start producer thread with pause_event
@@ -93,7 +101,10 @@ def run_continuous_mode_with_gui(
                     
                     # Process frame - catch pipeline errors gracefully
                     try:
-                        render_dict = process_frame(pcd_frame, local_config, parallel=parallel, verbose=False)
+                        if passthrough:
+                            render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
+                        else:
+                            render_dict = process_frame(pcd_frame, local_config, parallel=parallel, verbose=False)
                         
                         # Push to render queue (non-blocking)
                         try:
@@ -159,7 +170,8 @@ def run_continuous_mode(
     max_frames=None,
     parallel=True,
     config_reload_interval=5.0,
-    producer=None
+    producer=None,
+    passthrough=False
 ):
     """
     Run pipeline in continuous streaming mode with producer/consumer pattern.
@@ -172,10 +184,13 @@ def run_continuous_mode(
         config_reload_interval: Seconds between config reloads
         producer: Optional pre-configured frame producer (e.g. UartFrameProducer).
                   If None, a simulated FrameProducer is created from pcd_path.
+        passthrough: If True, render raw PointCloud frames without pipeline processing.
     """
     
     print("\n" + "="*60)
     print("CONTINUOUS PROCESSING MODE")
+    if passthrough:
+        print("  ** PASSTHROUGH MODE: Pipeline processing bypassed **")
     print("="*60)
     print(f"Configuration:")
     print(f"  - Frame rate: {frame_rate} Hz")
@@ -232,7 +247,10 @@ def run_continuous_mode(
                 # Process frame - catch pipeline errors gracefully
                 frame_start = time.time()
                 try:
-                    render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
+                    if passthrough:
+                        render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
+                    else:
+                        render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
                     frame_duration = time.time() - frame_start
                     
                     # Push result to render queue (non-blocking - discard if full)
