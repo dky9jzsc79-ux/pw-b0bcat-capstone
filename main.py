@@ -62,6 +62,11 @@ Examples:
   python main.py --continuous-gui --live --config my.cfg    # Custom radar config
   python main.py --continuous-gui --live --cli-port /dev/ttyACM0 --data-port /dev/ttyACM1
 
+  # Passthrough mode - render raw frames without pipeline processing
+  python main.py --continuous-gui --passthrough --infinite   # Passthrough with GUI, run forever
+  python main.py --continuous --passthrough --frames 50      # Passthrough console, 50 frames
+  python main.py --continuous-gui --live --passthrough        # Live radar passthrough with GUI
+
   # Test landscape visualizer - View generated test scenes
   python main.py --test-viz                         # Launch with default 'mixed' scene
   python main.py --test-viz --scene flat            # Start with flat ground scene
@@ -140,6 +145,11 @@ Examples:
         help='Use live UART radar data instead of simulated .pcd frames (requires --continuous or --continuous-gui)'
     )
     parser.add_argument(
+        '--passthrough',
+        action='store_true',
+        help='Render raw PointCloud frames from the data-link producer, bypassing all spatial-intelligence processing'
+    )
+    parser.add_argument(
         '--config',
         type=str,
         default=None,
@@ -163,6 +173,11 @@ Examples:
     # Validate --live flag usage
     if args.live and not (args.continuous or args.continuous_gui):
         print("❌ ERROR: --live requires --continuous or --continuous-gui")
+        return 1
+
+    # Validate --passthrough flag usage
+    if args.passthrough and not (args.continuous or args.continuous_gui):
+        print("❌ ERROR: --passthrough requires --continuous or --continuous-gui")
         return 1
 
     # Build live producer if requested
@@ -248,7 +263,8 @@ Examples:
                 max_frames=max_frames,
                 parallel=not args.sequential,
                 config_reload_interval=5.0,
-                producer=live_producer
+                producer=live_producer,
+                passthrough=args.passthrough
             )
             return 0
         except KeyboardInterrupt:
@@ -271,7 +287,8 @@ Examples:
                 max_frames=max_frames,
                 parallel=not args.sequential,
                 config_reload_interval=5.0,
-                producer=live_producer
+                producer=live_producer,
+                passthrough=args.passthrough
             )
             return 0
         except KeyboardInterrupt:
