@@ -139,7 +139,6 @@ class TestRunnerPassthroughParameter:
         source = self._runners_source()
         assert "def run_continuous_mode(" in source
         # Find the function signature block and check for passthrough
-        import re
         match = re.search(
             r'def run_continuous_mode\([^)]*passthrough[^)]*\)', source, re.DOTALL
         )
@@ -149,7 +148,6 @@ class TestRunnerPassthroughParameter:
         """run_continuous_mode_with_gui must declare a 'passthrough' parameter."""
         source = self._runners_source()
         assert "def run_continuous_mode_with_gui(" in source
-        import re
         match = re.search(
             r'def run_continuous_mode_with_gui\([^)]*passthrough[^)]*\)', source, re.DOTALL
         )
