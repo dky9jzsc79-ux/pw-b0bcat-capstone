@@ -166,11 +166,12 @@ def generate_passthrough_render_dict(pcd_frame, verbose=True):
             - 'reliability_warning': False
     """
     points = np.asarray(pcd_frame.points)
-    colors = np.tile([0.0, 0.8, 0.8], (len(points), 1))  # Cyan
+    colors = np.tile([1.0, 0.2, 0.0], (len(points), 1))  # Bright red-orange
 
     render_dict = {
         'ground_points': points,
         'ground_colors': colors,
+        'ground_point_size': 30,
         'noise_points': np.empty((0, 3)),
         'noise_colors': np.empty((0, 3)),
         'bounding_boxes': [],
