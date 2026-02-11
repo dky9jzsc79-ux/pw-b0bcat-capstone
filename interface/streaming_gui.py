@@ -335,15 +335,16 @@ class StreamingIntegratedGUI:
             ax = self.fig.add_subplot(111, projection='3d')
             
             # Plot ground points
+            ground_size = render_dict.get('ground_point_size', 5)
             if len(render_dict['ground_points']) > 0:
                 ax.scatter(
                     render_dict['ground_points'][:, 0],
                     render_dict['ground_points'][:, 1],
                     render_dict['ground_points'][:, 2],
                     c=render_dict['ground_colors'],
-                    marker='.',
-                    s=5,
-                    alpha=0.5,
+                    marker='o',
+                    s=ground_size,
+                    alpha=0.8,
                     label='Ground'
                 )
             
