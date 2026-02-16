@@ -321,7 +321,7 @@ def parseConfigFile(configFileName):
             chirpEndIdx = int(splitWords[2])
             numLoops = int(splitWords[3])
             numFrames = int(splitWords[4])
-            framePeriodicity = int(splitWords[5])
+            framePeriodicity = int(float(splitWords[5]))
             
     numChirpsPerFrame = (chirpEndIdx - chirpStartIdx + 1) * numLoops
     configParameters["numDopplerBins"] = numChirpsPerFrame / numTxAnt
