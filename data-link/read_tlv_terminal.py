@@ -19,8 +19,10 @@
 # 3. Ensure the following files are in the same directory:
 #    - read_tlv_terminal.py (this file)
 #    - parser_mmw_demo.py (TLV parser module)
-#    - profile_2026_01_24T01_43_13_860.cfg (radar configuration file)
-#    You can change the configuration file using the --config argument.
+#
+#    The radar configuration file lives under DSP_cfg/ at the repo root
+#    (default: DSP_cfg/profile_2026_01_24T01_43_13_860.cfg). You can change
+#    the configuration file using the --config argument.
 #
 # 4. Check your serial port names:
 #    $ ls /dev/ttyUSB*
@@ -42,6 +44,7 @@
 
 import argparse
 import csv
+import os
 import serial
 import subprocess
 import time
@@ -57,7 +60,7 @@ except ImportError:
     OPEN3D_AVAILABLE = False
 
 # Default configuration file name
-DEFAULT_CONFIG_FILE = 'profile_2026_01_24T01_43_13_860.cfg'
+DEFAULT_CONFIG_FILE = os.path.join('DSP_cfg', 'profile_2026_01_24T01_43_13_860.cfg')
 
 # Global logging state
 csv_file = None
@@ -71,6 +74,14 @@ byteBufferLength = 0
 magicWord = [2, 1, 4, 3, 6, 5, 8, 7]
 word = [1, 2**8, 2**16, 2**24]
 
+SCRIPT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+
+def resolve_config_path(config_file):
+    """Resolve config path relative to repo root (for DSP_cfg)."""
+    if os.path.isabs(config_file):
+        return config_file
+    return os.path.join(SCRIPT_ROOT, config_file)
+
 def serialConfig(configFileName):
     """Configure the serial ports and send the config to the radar"""
     
@@ -83,7 +94,8 @@ def serialConfig(configFileName):
     # Dataport = serial.Serial('COM5', 921600)
 
     # Read the configuration file and send it to the board
-    config = [line.rstrip('\r\n') for line in open(configFileName)]
+    config_path = resolve_config_path(configFileName)
+    config = [line.rstrip('\r\n') for line in open(config_path)]
     for i in config:
         CLIport.write((i + '\n').encode())
         print(i)
@@ -280,7 +292,8 @@ def parseConfigFile(configFileName):
     """Parse the configuration file to get radar parameters"""
     configParameters = {}
     
-    config = [line.rstrip('\r\n') for line in open(configFileName)]
+    config_path = resolve_config_path(configFileName)
+    config = [line.rstrip('\r\n') for line in open(config_path)]
     for i in config:
         splitWords = i.split(" ")
         
