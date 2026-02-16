@@ -80,7 +80,10 @@ def resolve_config_path(config_file):
     """Resolve config path relative to repo root (for DSP_cfg)."""
     if os.path.isabs(config_file):
         return config_file
-    return os.path.join(SCRIPT_ROOT, config_file)
+    root_path = os.path.join(SCRIPT_ROOT, config_file)
+    if os.path.exists(root_path):
+        return root_path
+    return os.path.join(SCRIPT_ROOT, 'DSP_cfg', config_file)
 
 def serialConfig(configFileName):
     """Configure the serial ports and send the config to the radar"""
