@@ -26,7 +26,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 sys.path.insert(
     0,
-    str(Path(__file__).parent.parent.parent / "data-link" / "kirkster96_modified_scripts"),
+    str(Path(__file__).parent.parent.parent / "data-link"),
 )
 
 from pipeline.data_producer import FrameProducer, create_producer

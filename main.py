@@ -184,10 +184,10 @@ Examples:
     live_producer = None
     if args.live:
         try:
-            sys.path.insert(0, str(_PROJECT_ROOT / "data-link" / "kirkster96_modified_scripts"))
+            sys.path.insert(0, str(_PROJECT_ROOT / "data-link"))
             from read_tlv_terminal import UartFrameProducer
             config_file = args.config or str(
-                _PROJECT_ROOT / "data-link" / "kirkster96_modified_scripts"
+                _PROJECT_ROOT / "data-link"
                 / "profile_2026_01_24T01_43_13_860.cfg"
             )
             live_producer = UartFrameProducer(

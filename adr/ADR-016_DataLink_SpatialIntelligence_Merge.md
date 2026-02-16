@@ -46,8 +46,8 @@ pcd.points = o3d.utility.Vector3dVector(xyz_array)  # (N, 3) float64
 |------|--------|-------|
 | `spatial-intelligence/pipeline/runners.py` (L43) | Change `Queue(maxsize=10)` → `LifoQueue(maxsize=10)` | spatial-intelligence |
 | `spatial-intelligence/pipeline/runners.py` (L5) | Update import: `from queue import LifoQueue, Empty` | spatial-intelligence |
-| `data-link/kirkster96_modified_scripts/read_tlv_terminal.py` | Wrap `main()` logic into a class matching `run_threaded` signature | data-link |
-| `data-link/kirkster96_modified_scripts/read_tlv_terminal.py` | Respect `stop_event` and `pause_event` in the read loop | data-link |
+| `data-link/read_tlv_terminal.py` | Wrap `main()` logic into a class matching `run_threaded` signature | data-link |
+| `data-link/read_tlv_terminal.py` | Respect `stop_event` and `pause_event` in the read loop | data-link |
 
 ### **Data-Link Producer Implementation**
 
@@ -148,4 +148,4 @@ data_queue = LifoQueue(maxsize=10)
 * ADR-003: Concurrency Architecture (LIFO Queue)
 * ADR-008: Pipeline Concurrency Model (Producer-Consumer)
 * `spatial-intelligence/pipeline/data_producer.py` — `FrameProducer` reference implementation
-* `data-link/kirkster96_modified_scripts/read_tlv_terminal.py` — UART parsing implementation
+* `data-link/read_tlv_terminal.py` — UART parsing implementation
