@@ -51,6 +51,9 @@ class StreamingIntegratedGUI:
         self.start_time = time.time()
         self.last_update_time = time.time()
         
+        # View mode state
+        self.view_mode = 'perspective'  # 'perspective', 'top_down'
+        
         # Create main window
         self.root = tk.Tk()
         self.root.title("PointCloud Hazard Detection - Streaming Mode (Phase 3.5)")
@@ -65,6 +68,7 @@ class StreamingIntegratedGUI:
         self._create_main_layout()
         self._create_visualization_panel()
         self._create_control_panel()
+        self._create_view_mode_selector()
         self._create_parameter_panel()
         self._create_summary_panel()
         self._create_status_bar()
@@ -156,6 +160,35 @@ class StreamingIntegratedGUI:
             foreground='gray'
         )
         instructions.pack(pady=10)
+    
+    def _create_view_mode_selector(self):
+        """Create view mode selection (Perspective / Top Down)."""
+        view_group = ttk.LabelFrame(self.control_frame, text="View Mode", padding=10)
+        view_group.pack(fill=tk.X, padx=10, pady=10)
+        
+        self.view_var = tk.StringVar(value=self.view_mode)
+        
+        view_modes = [
+            ('perspective', 'Perspective (3D)'),
+            ('top_down', 'Top Down (XY)'),
+        ]
+        
+        for mode, label in view_modes:
+            rb = ttk.Radiobutton(
+                view_group,
+                text=label,
+                value=mode,
+                variable=self.view_var,
+                command=self._on_view_mode_change
+            )
+            rb.pack(anchor=tk.W, pady=2)
+    
+    def _on_view_mode_change(self):
+        """Handle view mode selection change."""
+        self.view_mode = self.view_var.get()
+        # Re-render current frame with new view mode
+        if self.current_render_dict is not None:
+            self._update_visualization(self.current_render_dict)
     
     def _create_parameter_panel(self):
         """Create interactive parameter sliders with live updating."""
@@ -335,15 +368,16 @@ class StreamingIntegratedGUI:
             ax = self.fig.add_subplot(111, projection='3d')
             
             # Plot ground points
+            ground_size = render_dict.get('ground_point_size', 5)
             if len(render_dict['ground_points']) > 0:
                 ax.scatter(
                     render_dict['ground_points'][:, 0],
                     render_dict['ground_points'][:, 1],
                     render_dict['ground_points'][:, 2],
                     c=render_dict['ground_colors'],
-                    marker='.',
-                    s=5,
-                    alpha=0.5,
+                    marker='o',
+                    s=ground_size,
+                    alpha=0.8,
                     label='Ground'
                 )
             
@@ -384,10 +418,15 @@ class StreamingIntegratedGUI:
             
             ax.legend()
             ax.grid(True, alpha=0.3)
-            ax.view_init(elev=20, azim=45)
             
-            # Equal aspect ratio
-            self._set_axes_equal(ax, render_dict)
+            # Set view based on view mode
+            if self.view_mode == 'top_down':
+                ax.view_init(elev=90, azim=-90)  # Looking straight down at XY plane
+            else:  # perspective
+                ax.view_init(elev=20, azim=45)
+            
+            # Use static axes from sensor config instead of auto-scaling to data
+            self._set_axes_static(ax)
             
             # Redraw canvas
             self.canvas.draw_idle()
@@ -425,34 +464,25 @@ class StreamingIntegratedGUI:
             points = [corners[edge[0]], corners[edge[1]]]
             ax.plot3D(*zip(*points), color=color, linewidth=2, alpha=0.8)
     
-    def _set_axes_equal(self, ax, render_dict):
-        """Set equal aspect ratio for 3D plot."""
-        # Get all points
-        all_points = []
-        if len(render_dict['ground_points']) > 0:
-            all_points.append(render_dict['ground_points'])
-        if len(render_dict['noise_points']) > 0:
-            all_points.append(render_dict['noise_points'])
+    def _set_axes_static(self, ax):
+        """Set fixed axes limits from sensor/visualization config.
         
-        if not all_points:
-            return
+        Uses the device specification (max_range_m, axes_limits) so the plot
+        remains stable across frames instead of rescaling to each frame's data.
+        """
+        import math
         
-        import numpy as np
-        points = np.vstack(all_points)
+        sensor = self.config.get('sensor', {})
+        viz_cfg = self.config.get('visualization', {})
+        axes_limits = viz_cfg.get('axes_limits', {})
         
-        max_range = np.array([
-            points[:, 0].max() - points[:, 0].min(),
-            points[:, 1].max() - points[:, 1].min(),
-            points[:, 2].max() - points[:, 2].min()
-        ]).max() / 2.0
+        x_range = axes_limits.get('x_range', sensor.get('max_range_m', 30.0))
+        y_range = axes_limits.get('y_range', sensor.get('max_range_m', 30.0))
+        z_range = axes_limits.get('z_range', 10.0)
         
-        mid_x = (points[:, 0].max() + points[:, 0].min()) * 0.5
-        mid_y = (points[:, 1].max() + points[:, 1].min()) * 0.5
-        mid_z = (points[:, 2].max() + points[:, 2].min()) * 0.5
-        
-        ax.set_xlim(mid_x - max_range, mid_x + max_range)
-        ax.set_ylim(mid_y - max_range, mid_y + max_range)
-        ax.set_zlim(mid_z - max_range, mid_z + max_range)
+        ax.set_xlim(-x_range / 2, x_range / 2)
+        ax.set_ylim(-y_range / 2, y_range / 2)
+        ax.set_zlim(-z_range / 2, z_range / 2)
     
     def _update_summary_display(self):
         """Update hazard summary text."""

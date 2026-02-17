@@ -270,7 +270,7 @@ def create_producer(mode: str = "simulation", **kwargs):
         return FrameProducer(**kwargs)
     elif mode == "uart":
         import sys as _sys
-        _uart_path = str(Path(__file__).parent.parent.parent / "data-link" / "kirkster96_modified_scripts")
+        _uart_path = str(Path(__file__).parent.parent.parent / "data-link")
         if _uart_path not in _sys.path:
             _sys.path.insert(0, _uart_path)
         from read_tlv_terminal import UartFrameProducer

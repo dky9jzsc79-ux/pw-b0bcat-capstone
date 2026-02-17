@@ -10,6 +10,7 @@ Output Format:
 """
 
 import numpy as np
+import open3d as o3d
 
 
 def generate_render_dict(ground_PC, noise_PC, bounding_box_list, hazard_summary, plane_equation, 
@@ -139,4 +140,57 @@ def generate_render_dict(ground_PC, noise_PC, bounding_box_list, hazard_summary,
         
         print(f"\n  ✓ Stage 6 complete: Render dictionary ready for interface subsystem")
     
+    return render_dict
+
+
+def generate_passthrough_render_dict(pcd_frame, verbose=True):
+    """
+    Create a render dictionary directly from a raw Open3D PointCloud,
+    bypassing all spatial-intelligence pipeline processing.
+
+    This is used for the ``--passthrough`` mode where the operator wants to
+    see raw sensor data without ground-plane segmentation, clustering, or
+    hazard detection.
+
+    Args:
+        pcd_frame: Open3D PointCloud with points set.
+        verbose: Print a short status line (default: True).
+
+    Returns:
+        dict: render_dict compatible with the streaming GUI, containing:
+            - 'ground_points' / 'ground_colors': raw points rendered in cyan
+            - 'noise_points' / 'noise_colors': empty arrays
+            - 'bounding_boxes': empty list
+            - 'hazard_summary': stub with zero hazards
+            - 'plane_equation': identity stub
+            - 'reliability_warning': False
+    """
+    points = np.asarray(pcd_frame.points)
+    colors = np.tile([1.0, 0.2, 0.0], (len(points), 1))  # Bright red-orange
+
+    render_dict = {
+        'ground_points': points,
+        'ground_colors': colors,
+        'ground_point_size': 30,
+        'noise_points': np.empty((0, 3)),
+        'noise_colors': np.empty((0, 3)),
+        'bounding_boxes': [],
+        'hazard_summary': {
+            'total_hazards': 0,
+            'slope_hazard': False,
+            'slope_angle_deg': 0.0,
+            'crater_detected': False,
+            'num_crater_hazards': 0,
+            'num_rock_hazards': 0,
+        },
+        'plane_equation': {
+            'coefficients': [0.0, 0.0, 1.0, 0.0],
+            'normal': [0.0, 0.0, 1.0],
+        },
+        'reliability_warning': False,
+    }
+
+    if verbose:
+        print(f"  ✓ Passthrough: {len(points)} raw points (no processing)")
+
     return render_dict
