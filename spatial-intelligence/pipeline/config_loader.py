@@ -11,10 +11,33 @@ import time
 from pathlib import Path
 
 
+# Default stack configuration (used if Parameters.json predates stacking support)
+STACK_DEFAULTS = {
+    "enabled": False,
+    "window_size": 3,
+    "prefilter_voxel_size": 0.05,
+    "statistical_nb_neighbors": 20,
+    "statistical_std_ratio": 2.0,
+    "downsample_after_stack": False,
+    "output_voxel_size": 0.05,
+    "max_points": 200000,
+    "apply_in_passthrough": False,
+}
+
+
 # Configuration file paths (relative to project root, not spatial-intelligence)
 _PROJECT_ROOT = Path(__file__).parent.parent.parent  # spatial-intelligence/../ = project root
 DEFAULTS_PATH = _PROJECT_ROOT / "Defaults.json"
 PARAMETERS_PATH = _PROJECT_ROOT / "Parameters.json"
+
+
+def _apply_stack_defaults(config: dict) -> dict:
+    """Ensure a 'stack' section exists with default values."""
+    merged = STACK_DEFAULTS.copy()
+    if 'stack' in config and isinstance(config['stack'], dict):
+        merged.update(config['stack'])
+    config['stack'] = merged
+    return config
 
 
 def load_config(force_reset: bool = False) -> dict:
@@ -69,6 +92,9 @@ def load_config(force_reset: bool = False) -> dict:
     with open(PARAMETERS_PATH, 'r') as f:
         config = json.load(f)
     
+    # Apply stack defaults (for older Parameters.json files)
+    _apply_stack_defaults(config)
+
     # Print configuration summary
     print("Configuration loaded (all spatial units in meters):")
     if 'sensor' in config:
@@ -79,6 +105,14 @@ def load_config(force_reset: bool = False) -> dict:
     print(f"  Slope threshold: {config['thresholds']['slope_degrees']}°")
     print(f"  RANSAC distance_threshold: {config['ransac']['distance_threshold']}m")
     print(f"  DBSCAN eps: {config['dbscan']['eps']}m, min_points: {config['dbscan']['min_points']}")
+    stack_cfg = config.get('stack', {})
+    print(
+        "  Stack: enabled={enabled}, window={window}, prefilter_voxel={voxel}m".format(
+            enabled=stack_cfg.get('enabled', False),
+            window=stack_cfg.get('window_size', STACK_DEFAULTS['window_size']),
+            voxel=stack_cfg.get('prefilter_voxel_size', STACK_DEFAULTS['prefilter_voxel_size'])
+        )
+    )
     
     return config
 
@@ -102,7 +136,7 @@ def reload_config() -> dict:
         )
     
     with open(PARAMETERS_PATH, 'r') as f:
-        return json.load(f)
+        return _apply_stack_defaults(json.load(f))
 
 
 if __name__ == "__main__":

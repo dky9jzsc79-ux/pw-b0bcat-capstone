@@ -1,5 +1,6 @@
 import queue
 import threading
+import numpy as np
 from pipeline.ground_plane import segment_and_filter
 from pipeline.hazard_detection import detect_positive_hazards, detect_negative_hazards
 from pipeline.classification import classify_hazards
@@ -21,6 +22,20 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True):
     Raises:
         GroundPlaneReliabilityError: If ground plane segmentation fails reliability check
     """
+
+    # Optional guard: if a stacked frame is too dense, downsample to control latency
+    stack_cfg = config.get('stack', {}) if isinstance(config, dict) else {}
+    max_points = stack_cfg.get('max_points', 0) or 0
+    if max_points:
+        point_count = len(np.asarray(pcd_frame.points))
+        if point_count > max_points:
+            voxel = (
+                stack_cfg.get('output_voxel_size')
+                or stack_cfg.get('prefilter_voxel_size')
+                or config.get('thresholds', {}).get('voxel_size', 0.05)
+            )
+            if voxel:
+                pcd_frame = pcd_frame.voxel_down_sample(voxel)
     
     if verbose:
         print("\n" + "="*60)
