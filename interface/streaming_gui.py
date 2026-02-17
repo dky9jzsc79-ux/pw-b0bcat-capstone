@@ -69,6 +69,7 @@ class StreamingIntegratedGUI:
         self._create_visualization_panel()
         self._create_control_panel()
         self._create_view_mode_selector()
+        self._create_stacking_controls()
         self._create_parameter_panel()
         self._create_summary_panel()
         self._create_status_bar()
@@ -189,6 +190,59 @@ class StreamingIntegratedGUI:
         # Re-render current frame with new view mode
         if self.current_render_dict is not None:
             self._update_visualization(self.current_render_dict)
+
+    def _create_stacking_controls(self):
+        """Create stacking controls (mirrors view-mode style placement)."""
+        stack_group = ttk.LabelFrame(self.control_frame, text="Frame Stacking", padding=10)
+        stack_group.pack(fill=tk.X, padx=10, pady=10)
+
+        stack_cfg = self.config.get("stack", {})
+        self.var_stack_enabled = tk.BooleanVar(value=bool(stack_cfg.get("enabled", False)))
+        self.var_stack_passthrough = tk.BooleanVar(value=bool(stack_cfg.get("apply_in_passthrough", False)))
+        self.var_stack_window = tk.IntVar(value=int(stack_cfg.get("window_size", 3)))
+        self.var_stack_voxel = tk.DoubleVar(value=float(stack_cfg.get("prefilter_voxel_size", 0.05)))
+
+        ttk.Checkbutton(
+            stack_group,
+            text="Enable stacking",
+            variable=self.var_stack_enabled,
+            command=self._on_stack_change
+        ).pack(anchor=tk.W, pady=(0, 4))
+
+        ttk.Checkbutton(
+            stack_group,
+            text="Apply in passthrough",
+            variable=self.var_stack_passthrough,
+            command=self._on_stack_change
+        ).pack(anchor=tk.W, pady=(0, 6))
+
+        ttk.Label(stack_group, text="Window size (frames)", font=('Arial', 9, 'bold')).pack(anchor=tk.W)
+        ttk.Scale(
+            stack_group,
+            from_=1,
+            to=8,
+            orient="horizontal",
+            variable=self.var_stack_window,
+            command=self._on_stack_change,
+            style='Thick.Horizontal.TScale',
+            length=250
+        ).pack(fill=tk.X, pady=(0, 4))
+        self.stack_window_label = ttk.Label(stack_group, text=f"{int(self.var_stack_window.get())} frames", font=('Arial', 10))
+        self.stack_window_label.pack(anchor=tk.W)
+
+        ttk.Label(stack_group, text="Prefilter voxel (m)", font=('Arial', 9, 'bold')).pack(anchor=tk.W, pady=(8, 0))
+        ttk.Scale(
+            stack_group,
+            from_=0.0,
+            to=0.20,
+            orient="horizontal",
+            variable=self.var_stack_voxel,
+            command=self._on_stack_change,
+            style='Thick.Horizontal.TScale',
+            length=250
+        ).pack(fill=tk.X, pady=(0, 4))
+        self.stack_voxel_label = ttk.Label(stack_group, text=f"{self.var_stack_voxel.get():.3f} m", font=('Arial', 10))
+        self.stack_voxel_label.pack(anchor=tk.W)
     
     def _create_parameter_panel(self):
         """Create interactive parameter sliders with live updating."""
@@ -307,6 +361,26 @@ class StreamingIntegratedGUI:
         self.min_points_value_label.config(text=f"{min_pts} pts")
         
         # Debounced write to disk
+        write_config_debounced(self.root, self.config)
+
+    def _on_stack_change(self, *_):
+        """Handle stacking parameter changes and persist to config."""
+        if "stack" not in self.config:
+            self.config["stack"] = {}
+
+        # Clamp and store
+        window = max(1, int(self.var_stack_window.get()))
+        voxel = max(0.0, float(self.var_stack_voxel.get()))
+
+        self.config["stack"]["enabled"] = bool(self.var_stack_enabled.get())
+        self.config["stack"]["apply_in_passthrough"] = bool(self.var_stack_passthrough.get())
+        self.config["stack"]["window_size"] = window
+        self.config["stack"]["prefilter_voxel_size"] = voxel
+
+        # Update labels
+        self.stack_window_label.config(text=f"{window} frames")
+        self.stack_voxel_label.config(text=f"{voxel:.3f} m")
+
         write_config_debounced(self.root, self.config)
     
     def _create_summary_panel(self):

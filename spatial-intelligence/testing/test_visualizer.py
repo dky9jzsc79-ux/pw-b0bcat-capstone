@@ -30,6 +30,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolb
 from testing.test_data_gen import PointCloudGenerator, generate_test_scene
 from pipeline.manager import process_frame
 from interface.visualization import create_visualization_figure
+from pipeline.frame_stacker import FrameStacker
 
 
 # Available test scene types
@@ -66,6 +67,8 @@ class TestVisualizerGUI:
         self.config = config
         self.current_scene = initial_scene if initial_scene in SCENE_TYPES else 'mixed'
         self.generator = PointCloudGenerator(seed=42)
+        self.stacker = FrameStacker(config.get('stack')) if config.get('stack', {}).get('enabled') else None
+        self.stack_cfg = config.get('stack', {})
         
         # State
         self.running = True
@@ -103,6 +106,7 @@ class TestVisualizerGUI:
         self._create_view_mode_selector()
         self._create_generator_controls()
         self._create_pipeline_controls()
+        self._create_stacking_controls()
         self._create_action_controls()
         self._create_info_panel()
         self._create_status_bar()
@@ -363,6 +367,51 @@ class TestVisualizerGUI:
         self.depth_thresh_label.pack(anchor=tk.W)
         self.var_depth_thresh.trace_add('write', self._on_pipeline_param_change)
 
+    def _create_stacking_controls(self):
+        """Create controls for temporal stacking."""
+        stack_group = ttk.LabelFrame(self.scrollable_frame, text="Frame Stacking", padding=10)
+        stack_group.pack(fill=tk.X, padx=10, pady=10)
+
+        stack_cfg = self.stack_cfg or {}
+        self.var_stack_enabled = tk.BooleanVar(value=bool(stack_cfg.get("enabled", False)))
+        self.var_stack_window = tk.IntVar(value=int(stack_cfg.get("window_size", 3)))
+        self.var_stack_voxel = tk.DoubleVar(value=float(stack_cfg.get("prefilter_voxel_size", 0.05)))
+
+        ttk.Checkbutton(
+            stack_group,
+            text="Enable stacking",
+            variable=self.var_stack_enabled,
+            command=self._on_stack_change
+        ).pack(anchor=tk.W, pady=(0, 6))
+
+        ttk.Label(stack_group, text="Window size (frames)", font=('Arial', 9, 'bold')).pack(anchor=tk.W)
+        ttk.Scale(
+            stack_group,
+            from_=1,
+            to=8,
+            orient="horizontal",
+            variable=self.var_stack_window,
+            command=self._on_stack_change,
+            style='Thick.Horizontal.TScale',
+            length=200
+        ).pack(fill=tk.X, pady=(0, 4))
+        self.stack_window_label = ttk.Label(stack_group, text=f"{int(self.var_stack_window.get())} frames")
+        self.stack_window_label.pack(anchor=tk.W)
+
+        ttk.Label(stack_group, text="Prefilter voxel (m)", font=('Arial', 9, 'bold')).pack(anchor=tk.W, pady=(8, 0))
+        ttk.Scale(
+            stack_group,
+            from_=0.0,
+            to=0.20,
+            orient="horizontal",
+            variable=self.var_stack_voxel,
+            command=self._on_stack_change,
+            style='Thick.Horizontal.TScale',
+            length=200
+        ).pack(fill=tk.X, pady=(0, 4))
+        self.stack_voxel_label = ttk.Label(stack_group, text=f"{self.var_stack_voxel.get():.3f} m")
+        self.stack_voxel_label.pack(anchor=tk.W)
+
     def _on_pipeline_param_change(self, *args):
         """Handle pipeline parameter slider changes - update config and labels."""
         # Get values
@@ -382,6 +431,30 @@ class TestVisualizerGUI:
         self.config["dbscan"]["eps"] = eps_cm / 100.0
         self.config["dbscan"]["min_points"] = minpts
         self.config["thresholds"]["depth_threshold"] = depth_thresh_cm / 100.0
+
+    def _on_stack_change(self, *args):
+        """Handle stacking control changes and refresh stacker."""
+        if "stack" not in self.config:
+            self.config["stack"] = {}
+
+        window = max(1, int(self.var_stack_window.get()))
+        voxel = max(0.0, float(self.var_stack_voxel.get()))
+        enabled = bool(self.var_stack_enabled.get())
+
+        self.config["stack"]["enabled"] = enabled
+        self.config["stack"]["window_size"] = window
+        self.config["stack"]["prefilter_voxel_size"] = voxel
+
+        self.stack_window_label.config(text=f"{window} frames")
+        self.stack_voxel_label.config(text=f"{voxel:.3f} m")
+
+        if enabled:
+            if self.stacker is None:
+                self.stacker = FrameStacker(self.config["stack"])
+            else:
+                self.stacker.update_config(self.config["stack"])
+        else:
+            self.stacker = None
 
     def _create_action_controls(self):
         """Create action buttons."""
@@ -611,6 +684,8 @@ class TestVisualizerGUI:
             # Generate point cloud
             start_time = time.time()
             pcd = self._generate_test_scene()
+            if self.stacker:
+                pcd = self.stacker.add_and_stack(pcd)
             gen_time = time.time() - start_time
             
             # Process through pipeline
