@@ -167,6 +167,17 @@ Examples:
         default='/dev/ttyUSB1',
         help='Data serial port for --live mode (default: /dev/ttyUSB1)'
     )
+    parser.add_argument(
+        '--log',
+        action='store_true',
+        help='Enable CSV logging of detected objects in --live mode'
+    )
+    parser.add_argument(
+        '--csv-dir',
+        type=str,
+        default=None,
+        help='Directory to save CSV log files in --live mode (default: current directory, requires --live --log)'
+    )
     
     args = parser.parse_args()
     
@@ -194,8 +205,12 @@ Examples:
                 config_file=config_file,
                 cli_port=args.cli_port,
                 data_port=args.data_port,
+                csv_dir=args.csv_dir if args.log else None,
             )
             print(f"✓ Live UART producer configured (config={config_file})")
+            if args.log:
+                csv_dest = args.csv_dir or "current directory"
+                print(f"✓ CSV logging enabled → {csv_dest}")
         except ImportError as e:
             print(f"❌ ERROR: Could not import UartFrameProducer: {e}")
             return 1
