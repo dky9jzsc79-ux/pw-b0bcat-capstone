@@ -174,8 +174,8 @@ def parser_one_mmw_demo_output_packet(data, readNumBytes,debug=False):
     detectedRange_array = []
     detectedAzimuth_array = []
     detectedElevAngle_array = []
-    detectedSNR_array = []
-    detectedNoise_array = []
+    # detectedSNR_array = []
+    # detectedNoise_array = []
 
     result = TC_PASS
 
@@ -263,46 +263,47 @@ def parser_one_mmw_demo_output_packet(data, readNumBytes,debug=False):
                                                                 
                     offset = offset + 16
                 # end of for obj in range(numDetObj) for 1st TLV
-                                                            
-            # Process the 2nd TLV
-            tlvStart = tlvStart + 8 + tlvLen
-                                                    
-            tlvType    = getUint32(data[tlvStart+0:tlvStart+4:1])
-            tlvLen     = getUint32(data[tlvStart+4:tlvStart+8:1])      
-            offset = 8
-
-            if(debug):        
-                print("The 2nd TLV") 
-                print("    type %d" % (tlvType))
-                print("    len %d bytes" % (tlvLen))
-                                                            
-            if tlvType == 7: 
-                
-                # TLV type 7 contains snr and noise of all detect objects.
-                # each snr and noise are 16-bit integer represented by 2 bytes, so every 4 bytes represent snr and noise of one detect objects.    
-            
-                # for each detect objects, extract snr and noise                                            
-                for obj in range(numDetObj):
-                    # byte0 and byte1 represent snr. convert 2 bytes to 16-bit integer
-                    snr   = getUint16(data[tlvStart + offset + 0:tlvStart + offset + 2:1])
-                    # byte2 and byte3 represent noise. convert 2 bytes to 16-bit integer 
-                    noise = getUint16(data[tlvStart + offset + 2:tlvStart + offset + 4:1])
-
-                    detectedSNR_array.append(snr)
-                    detectedNoise_array.append(noise)
-                                                                    
-                    offset = offset + 4
-            else:
-                for obj in range(numDetObj):
-                    detectedSNR_array.append(0)
-                    detectedNoise_array.append(0)
-            # end of if tlvType == 7
+            # Process the 2nd TLV (TLV type 7 - SNR/Noise) - DEPRECATED: cfg no longer produces this
+            # tlvStart = tlvStart + 8 + tlvLen
+            # 
+            # tlvType    = getUint32(data[tlvStart+0:tlvStart+4:1])
+            # tlvLen     = getUint32(data[tlvStart+4:tlvStart+8:1])      
+            # offset = 8
+            #
+            # if(debug):        
+            #     print("The 2nd TLV") 
+            #     print("    type %d" % (tlvType))
+            #     print("    len %d bytes" % (tlvLen))
+            # 
+            # if tlvType == 7: 
+            #     
+            #     # TLV type 7 contains snr and noise of all detect objects.
+            #     # each snr and noise are 16-bit integer represented by 2 bytes, so every 4 bytes represent snr and noise of one detect objects.    
+            # 
+            #     # for each detect objects, extract snr and noise                                            
+            #     for obj in range(numDetObj):
+            #         # byte0 and byte1 represent snr. convert 2 bytes to 16-bit integer
+            #         snr   = getUint16(data[tlvStart + offset + 0:tlvStart + offset + 2:1])
+            #         # byte2 and byte3 represent noise. convert 2 bytes to 16-bit integer 
+            #         noise = getUint16(data[tlvStart + offset + 2:tlvStart + offset + 4:1])
+            #
+            #         detectedSNR_array.append(snr)
+            #         detectedNoise_array.append(noise)
+            #                                                                 
+            #         offset = offset + 4
+            # else:
+            #     for obj in range(numDetObj):
+            #         detectedSNR_array.append(0)
+            #         detectedNoise_array.append(0)
+            # # end of if tlvType == 7
             if(debug):           
-                print("                  x(m)         y(m)         z(m)        v(m/s)    Com0range(m)  azimuth(deg)  elevAngle(deg)  snr(0.1dB)    noise(0.1dB)")
+                # print("                  x(m)         y(m)         z(m)        v(m/s)    Com0range(m)  azimuth(deg)  elevAngle(deg)  snr(0.1dB)    noise(0.1dB)")
+                print("                  x(m)         y(m)         z(m)        v(m/s)    Com0range(m)  azimuth(deg)  elevAngle(deg)")
                 for obj in range(numDetObj):
-                    print("    obj%3d: %12f %12f %12f %12f %12f %12f %12d %12d %12d" % (obj, detectedX_array[obj], detectedY_array[obj], detectedZ_array[obj], detectedV_array[obj], detectedRange_array[obj], detectedAzimuth_array[obj], detectedElevAngle_array[obj], detectedSNR_array[obj], detectedNoise_array[obj]))
+                    # print("    obj%3d: %12f %12f %12f %12f %12f %12f %12d %12d %12d" % (obj, detectedX_array[obj], detectedY_array[obj], detectedZ_array[obj], detectedV_array[obj], detectedRange_array[obj], detectedAzimuth_array[obj], detectedElevAngle_array[obj], detectedSNR_array[obj], detectedNoise_array[obj]))
+                    print("    obj%3d: %12f %12f %12f %12f %12f %12f %12f" % (obj, detectedX_array[obj], detectedY_array[obj], detectedZ_array[obj], detectedV_array[obj], detectedRange_array[obj], detectedAzimuth_array[obj], detectedElevAngle_array[obj]))
                 
-    return (result, headerStartIndex, totalPacketNumBytes, numDetObj, numTlv, subFrameNumber, detectedX_array, detectedY_array, detectedZ_array, detectedV_array, detectedRange_array, detectedAzimuth_array, detectedElevAngle_array, detectedSNR_array, detectedNoise_array)
+    return (result, headerStartIndex, totalPacketNumBytes, numDetObj, numTlv, subFrameNumber, detectedX_array, detectedY_array, detectedZ_array, detectedV_array, detectedRange_array, detectedAzimuth_array, detectedElevAngle_array)
 
 
 

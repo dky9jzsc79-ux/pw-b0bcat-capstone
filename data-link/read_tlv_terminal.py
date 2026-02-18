@@ -134,7 +134,9 @@ def initCsvLogging():
     
     # Write header row
     headers = ['Timestamp', 'Frame', 'ObjIdx', 'X(m)', 'Y(m)', 'Z(m)', 'V(m/s)', 
-               'Range(m)', 'Azimuth(deg)', 'Elevation(deg)', 'SNR', 'Noise']
+               'Range(m)', 'Azimuth(deg)', 'Elevation(deg)'
+               # , 'SNR', 'Noise'  # Deprecated: TLV type 7 no longer produced
+               ]
     csv_writer.writerow(headers)
     
     print(f"Logging to: {csv_filename}")
@@ -142,7 +144,9 @@ def initCsvLogging():
 
 def logToCsv(frameNum, numDetObj, detectedX_array, detectedY_array, detectedZ_array,
              detectedV_array, detectedRange_array, detectedAzimuth_array,
-             detectedElevation_array, detectedSNR_array, detectedNoise_array):
+             detectedElevation_array
+             # , detectedSNR_array, detectedNoise_array  # Deprecated: TLV type 7 no longer produced
+             ):
     """Log detected objects to CSV file."""
     if csv_writer is None:
         return
@@ -160,9 +164,9 @@ def logToCsv(frameNum, numDetObj, detectedX_array, detectedY_array, detectedZ_ar
             round(detectedV_array[i], 3),
             round(detectedRange_array[i], 3),
             round(detectedAzimuth_array[i], 2),
-            round(detectedElevation_array[i], 2),
-            int(detectedSNR_array[i]),
-            int(detectedNoise_array[i])
+            round(detectedElevation_array[i], 2)
+            # , int(detectedSNR_array[i])  # Deprecated: TLV type 7 no longer produced
+            # , int(detectedNoise_array[i])  # Deprecated: TLV type 7 no longer produced
         ]
         csv_writer.writerow(row)
 
@@ -395,9 +399,10 @@ def readAndParseData(Dataport, configParameters):
                 detectedV_array, \
                 detectedRange_array, \
                 detectedAzimuth_array, \
-                detectedElevation_array, \
-                detectedSNR_array, \
-                detectedNoise_array = parser_one_mmw_demo_output_packet(byteBuffer, byteBufferLength, False)
+                detectedElevation_array = parser_one_mmw_demo_output_packet(byteBuffer, byteBufferLength, False)
+                # , \
+                # detectedSNR_array, \
+                # detectedNoise_array = parser_one_mmw_demo_output_packet(byteBuffer, byteBufferLength, False)  # Deprecated: TLV type 7 no longer produced
 
                 if parser_result == 0:
                     xyz = to_xyz_array(detectedX_array, detectedY_array, detectedZ_array)
@@ -410,8 +415,8 @@ def readAndParseData(Dataport, configParameters):
                         "range": detectedRange_array,
                         "azimuth": detectedAzimuth_array,
                         "elevation": detectedElevation_array,
-                        "snr": detectedSNR_array,
-                        "noise": detectedNoise_array,
+                        # "snr": detectedSNR_array,  # Deprecated: TLV type 7 no longer produced
+                        # "noise": detectedNoise_array,  # Deprecated: TLV type 7 no longer produced
                         "xyz": xyz
                     }
                     dataOK = 1
@@ -420,17 +425,22 @@ def readAndParseData(Dataport, configParameters):
                     print("\n" + "="*80)
                     print(f"Frame: numDetObj = {numDetObj}, numTlv = {numTlv}, subFrame = {subFrameNumber}")
                     print("-"*80)
-                    print(f"{'Obj':<5} {'X(m)':<10} {'Y(m)':<10} {'Z(m)':<10} {'V(m/s)':<10} {'Range(m)':<10} {'Azimuth(°)':<12} {'Elev(°)':<10} {'SNR':<8} {'Noise':<8}")
+                    print(f"{'Obj':<5} {'X(m)':<10} {'Y(m)':<10} {'Z(m)':<10} {'V(m/s)':<10} {'Range(m)':<10} {'Azimuth(°)':<12} {'Elev(°)':<10}" 
+                          # + f" {'SNR':<8} {'Noise':<8}"  # Deprecated: TLV type 7 no longer produced
+                          )
                     print("-"*80)
                     
                     for i in range(numDetObj):
-                        print(f"{i:<5} {detectedX_array[i]:<10.3f} {detectedY_array[i]:<10.3f} {detectedZ_array[i]:<10.3f} {detectedV_array[i]:<10.3f} {detectedRange_array[i]:<10.3f} {detectedAzimuth_array[i]:<12.2f} {detectedElevation_array[i]:<10.2f} {detectedSNR_array[i]:<8} {detectedNoise_array[i]:<8}")
+                        print(f"{i:<5} {detectedX_array[i]:<10.3f} {detectedY_array[i]:<10.3f} {detectedZ_array[i]:<10.3f} {detectedV_array[i]:<10.3f} {detectedRange_array[i]:<10.3f} {detectedAzimuth_array[i]:<12.2f} {detectedElevation_array[i]:<10.2f}"
+                              # + f" {detectedSNR_array[i]:<8} {detectedNoise_array[i]:<8}"  # Deprecated: TLV type 7 no longer produced
+                              )
                     
                     # Log to CSV if enabled
                     logToCsv(subFrameNumber, numDetObj, detectedX_array, detectedY_array,
                              detectedZ_array, detectedV_array, detectedRange_array,
-                             detectedAzimuth_array, detectedElevation_array,
-                             detectedSNR_array, detectedNoise_array)
+                             detectedAzimuth_array, detectedElevation_array
+                             # , detectedSNR_array, detectedNoise_array  # Deprecated: TLV type 7 no longer produced
+                             )
                 else:
                     print("Error parsing frame")
 
