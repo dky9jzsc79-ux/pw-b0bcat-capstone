@@ -30,6 +30,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolb
 from testing.test_data_gen import PointCloudGenerator, generate_test_scene
 from pipeline.manager import process_frame
 from interface.visualization import create_visualization_figure
+from pipeline.frame_stacker import FrameStacker
 
 
 # Available test scene types
@@ -66,6 +67,8 @@ class TestVisualizerGUI:
         self.config = config
         self.current_scene = initial_scene if initial_scene in SCENE_TYPES else 'mixed'
         self.generator = PointCloudGenerator(seed=42)
+        self.stacker = FrameStacker()
+        self.stack_enabled = config.get('stack', {}).get('enabled', False)
         
         # State
         self.running = True
@@ -103,6 +106,7 @@ class TestVisualizerGUI:
         self._create_view_mode_selector()
         self._create_generator_controls()
         self._create_pipeline_controls()
+        self._create_stacking_controls()
         self._create_action_controls()
         self._create_info_panel()
         self._create_status_bar()
@@ -363,6 +367,27 @@ class TestVisualizerGUI:
         self.depth_thresh_label.pack(anchor=tk.W)
         self.var_depth_thresh.trace_add('write', self._on_pipeline_param_change)
 
+    def _create_stacking_controls(self):
+        """Create stacking controls - single enable/disable checkbox."""
+        stack_group = ttk.LabelFrame(self.scrollable_frame, text="Frame Stacking", padding=10)
+        stack_group.pack(fill=tk.X, padx=10, pady=10)
+
+        self.var_stack_enabled = tk.BooleanVar(value=self.stack_enabled)
+
+        ttk.Checkbutton(
+            stack_group,
+            text="Enable frame stacking",
+            variable=self.var_stack_enabled,
+            command=self._on_stack_change
+        ).pack(anchor=tk.W, pady=(0, 4))
+
+        ttk.Label(
+            stack_group,
+            text="Merges last 8 frames\ninto a 4000-pt cloud",
+            font=('Arial', 9),
+            foreground='gray'
+        ).pack(anchor=tk.W)
+
     def _on_pipeline_param_change(self, *args):
         """Handle pipeline parameter slider changes - update config and labels."""
         # Get values
@@ -382,6 +407,15 @@ class TestVisualizerGUI:
         self.config["dbscan"]["eps"] = eps_cm / 100.0
         self.config["dbscan"]["min_points"] = minpts
         self.config["thresholds"]["depth_threshold"] = depth_thresh_cm / 100.0
+
+    def _on_stack_change(self, *args):
+        """Handle stacking toggle."""
+        self.stack_enabled = bool(self.var_stack_enabled.get())
+        if "stack" not in self.config:
+            self.config["stack"] = {}
+        self.config["stack"]["enabled"] = self.stack_enabled
+        if not self.stack_enabled:
+            self.stacker.reset()
 
     def _create_action_controls(self):
         """Create action buttons."""
@@ -611,6 +645,12 @@ class TestVisualizerGUI:
             # Generate point cloud
             start_time = time.time()
             pcd = self._generate_test_scene()
+            if self.stack_enabled:
+                self.stacker.add(pcd)
+                if not self.stacker.is_ready():
+                    self.processing = False
+                    return
+                pcd = self.stacker.drain()
             gen_time = time.time() - start_time
             
             # Process through pipeline

@@ -121,22 +121,33 @@ def stopSensor():
         print(f"Error stopping sensor: {e}")
 
 
-def initCsvLogging():
+def initCsvLogging(output_dir=None):
     """Initialize CSV file for logging detected objects.
-    
-    Usage: python read_tlv_terminal.py --log
+
+    Args:
+        output_dir: Directory to save the CSV file.  Defaults to the current
+                    working directory.  The directory is created if it does not
+                    already exist.
+
+    Usage:
+        python read_tlv_terminal.py --log
+        python read_tlv_terminal.py --log --csv-dir ./radar_data
     """
     global csv_file, csv_writer, csv_filename
-    
-    csv_filename = f"radar_log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+
+    target_dir = output_dir or os.getcwd()
+    os.makedirs(target_dir, exist_ok=True)
+
+    basename = f"radar_log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+    csv_filename = os.path.join(target_dir, basename)
     csv_file = open(csv_filename, 'w', newline='')
     csv_writer = csv.writer(csv_file)
-    
+
     # Write header row
-    headers = ['Timestamp', 'Frame', 'ObjIdx', 'X(m)', 'Y(m)', 'Z(m)', 'V(m/s)', 
+    headers = ['Timestamp', 'Frame', 'ObjIdx', 'X(m)', 'Y(m)', 'Z(m)', 'V(m/s)',
                'Range(m)', 'Azimuth(deg)', 'Elevation(deg)', 'SNR', 'Noise']
     csv_writer.writerow(headers)
-    
+
     print(f"Logging to: {csv_filename}")
     return True
 
@@ -191,10 +202,11 @@ class UartFrameProducer:
     """
 
     def __init__(self, config_file: str, cli_port: str = '/dev/ttyUSB0',
-                 data_port: str = '/dev/ttyUSB1'):
+                 data_port: str = '/dev/ttyUSB1', csv_dir: str = None):
         self.config_file = config_file
         self.cli_port = cli_port
         self.data_port = data_port
+        self.csv_dir = csv_dir
         self.running = False
 
     def run_threaded(self, data_queue, max_frames=None, stop_event=None,
@@ -210,6 +222,8 @@ class UartFrameProducer:
                 f"(config={self.config_file}): {e}"
             ) from e
         configParameters = parseConfigFile(self.config_file)
+        if self.csv_dir is not None:
+            initCsvLogging(output_dir=self.csv_dir)
         self.running = True
         frames_produced = 0
 
@@ -237,6 +251,8 @@ class UartFrameProducer:
                 CLIport.close()
             if Dataport is not None:
                 Dataport.close()
+            if self.csv_dir is not None:
+                saveCsvLog()
 
     def stop(self):
         """Stop the producer (for threaded mode)."""
@@ -445,10 +461,11 @@ def readAndParseData(Dataport, configParameters):
 
     return dataOK, detObj
 
-def main(configFileName, enable_logging=False, auto_commit=False, data_queue=None):
+def main(configFileName, enable_logging=False, auto_commit=False, data_queue=None,
+         csv_dir=None):
     # Initialize CSV logging if requested
     if enable_logging:
-        if not initCsvLogging():
+        if not initCsvLogging(output_dir=csv_dir):
             return
     
     # Configure the serial port
@@ -506,6 +523,8 @@ if __name__ == "__main__":
                         help='Stop the sensor without reading data')
     parser.add_argument('--log', action='store_true',
                         help='Log all data to a CSV file')
+    parser.add_argument('--csv-dir', type=str, default=None,
+                        help='Directory to save the CSV log file (default: current directory, requires --log)')
     parser.add_argument('--commit', action='store_true',
                         help='Auto-commit the CSV log file to git when stopping (requires --log)')
     parser.add_argument('--stream', action='store_true',
@@ -529,4 +548,5 @@ if __name__ == "__main__":
             Dataport.close()
             print("Sensor stopped and ports closed.")
     else:
-        main(configFileName, enable_logging=args.log, auto_commit=args.commit)
+        main(configFileName, enable_logging=args.log, auto_commit=args.commit,
+             csv_dir=args.csv_dir)

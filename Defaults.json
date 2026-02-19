@@ -31,6 +31,10 @@
         "depth_threshold": 0.04,
         "comment": "voxel=50cm for sparse 500pt/30m data (~9% coverage); depth_window=2m; min_hazard=20cm, slope=35deg per TDC-86"
     },
+    "stack": {
+        "enabled": false,
+        "comment": "Enable temporal stacking: merges last 8 frames into a single PointCloud (max 4000 pts) before processing"
+    },
     "visualization": {
         "axes_limits": {
             "x_range": 30.0,

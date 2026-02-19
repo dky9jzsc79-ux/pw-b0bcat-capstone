@@ -11,10 +11,25 @@ import time
 from pathlib import Path
 
 
+# Default stack configuration (used if Parameters.json predates stacking support)
+STACK_DEFAULTS = {
+    "enabled": False,
+}
+
+
 # Configuration file paths (relative to project root, not spatial-intelligence)
 _PROJECT_ROOT = Path(__file__).parent.parent.parent  # spatial-intelligence/../ = project root
 DEFAULTS_PATH = _PROJECT_ROOT / "Defaults.json"
 PARAMETERS_PATH = _PROJECT_ROOT / "Parameters.json"
+
+
+def _apply_stack_defaults(config: dict) -> dict:
+    """Ensure a 'stack' section exists with an 'enabled' key."""
+    if 'stack' not in config or not isinstance(config['stack'], dict):
+        config['stack'] = STACK_DEFAULTS.copy()
+    else:
+        config['stack'].setdefault('enabled', False)
+    return config
 
 
 def load_config(force_reset: bool = False) -> dict:
@@ -69,6 +84,9 @@ def load_config(force_reset: bool = False) -> dict:
     with open(PARAMETERS_PATH, 'r') as f:
         config = json.load(f)
     
+    # Apply stack defaults (for older Parameters.json files)
+    _apply_stack_defaults(config)
+
     # Print configuration summary
     print("Configuration loaded (all spatial units in meters):")
     if 'sensor' in config:
@@ -79,6 +97,8 @@ def load_config(force_reset: bool = False) -> dict:
     print(f"  Slope threshold: {config['thresholds']['slope_degrees']}°")
     print(f"  RANSAC distance_threshold: {config['ransac']['distance_threshold']}m")
     print(f"  DBSCAN eps: {config['dbscan']['eps']}m, min_points: {config['dbscan']['min_points']}")
+    stack_cfg = config.get('stack', {})
+    print(f"  Stack: enabled={stack_cfg.get('enabled', False)}")
     
     return config
 
@@ -102,7 +122,7 @@ def reload_config() -> dict:
         )
     
     with open(PARAMETERS_PATH, 'r') as f:
-        return json.load(f)
+        return _apply_stack_defaults(json.load(f))
 
 
 if __name__ == "__main__":

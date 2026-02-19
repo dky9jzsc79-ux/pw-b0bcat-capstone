@@ -62,6 +62,12 @@ Examples:
   python main.py --continuous-gui --live --config my.cfg    # Custom radar config
   python main.py --continuous-gui --live --cli-port /dev/ttyACM0 --data-port /dev/ttyACM1
 
+  # CSV replay mode - replay a captured radar log as live data
+  python main.py --continuous-gui --replay data-link/radar_log_20260204_121407.csv --infinite
+  python main.py --continuous-gui --replay data-link/radar_log_20260204_121407.csv --replay-loop --infinite
+  python main.py --continuous-gui --replay data-link/radar_log_20260204_121407.csv --replay-speed 2.0
+  python main.py --continuous     --replay data-link/radar_log_20260204_121407.csv --frames 50
+
   # Passthrough mode - render raw frames without pipeline processing
   python main.py --continuous-gui --passthrough --infinite   # Passthrough with GUI, run forever
   python main.py --continuous --passthrough --frames 50      # Passthrough console, 50 frames
@@ -167,12 +173,50 @@ Examples:
         default='/dev/ttyUSB1',
         help='Data serial port for --live mode (default: /dev/ttyUSB1)'
     )
+    parser.add_argument(
+        '--log',
+        action='store_true',
+        help='Enable CSV logging of detected objects in --live mode'
+    )
+    parser.add_argument(
+        '--csv-dir',
+        type=str,
+        default=None,
+        help='Directory to save CSV log files in --live mode (default: current directory, requires --live --log)'
+    )
+    parser.add_argument(
+        '--replay',
+        type=str,
+        default=None,
+        metavar='CSV_PATH',
+        help='Replay a radar log CSV as live PointCloud frames (requires --continuous or --continuous-gui)'
+    )
+    parser.add_argument(
+        '--replay-speed',
+        type=float,
+        default=1.0,
+        help='Replay speed multiplier for --replay mode (default: 1.0 = real-time, 2.0 = double speed)'
+    )
+    parser.add_argument(
+        '--replay-loop',
+        action='store_true',
+        help='Loop the CSV replay indefinitely (use with --continuous-gui --infinite)'
+    )
     
     args = parser.parse_args()
     
     # Validate --live flag usage
     if args.live and not (args.continuous or args.continuous_gui):
         print("❌ ERROR: --live requires --continuous or --continuous-gui")
+        return 1
+
+    # Validate --replay flag usage
+    if args.replay and not (args.continuous or args.continuous_gui):
+        print("❌ ERROR: --replay requires --continuous or --continuous-gui")
+        return 1
+
+    if args.live and args.replay:
+        print("❌ ERROR: --live and --replay are mutually exclusive")
         return 1
 
     # Validate --passthrough flag usage
@@ -194,10 +238,31 @@ Examples:
                 config_file=config_file,
                 cli_port=args.cli_port,
                 data_port=args.data_port,
+                csv_dir=args.csv_dir if args.log else None,
             )
             print(f"✓ Live UART producer configured (config={config_file})")
+            if args.log:
+                csv_dest = args.csv_dir or "current directory"
+                print(f"✓ CSV logging enabled → {csv_dest}")
         except ImportError as e:
             print(f"❌ ERROR: Could not import UartFrameProducer: {e}")
+            return 1
+
+    # Build CSV replay producer if requested
+    if args.replay:
+        try:
+            sys.path.insert(0, str(_PROJECT_ROOT / "data-link"))
+            from csv_frame_producer import CsvFrameProducer
+            replay_loop = args.replay_loop or (args.infinite or args.frames == 0)
+            live_producer = CsvFrameProducer(
+                csv_path=args.replay,
+                frame_rate=args.rate,
+                replay_speed=args.replay_speed,
+                loop=replay_loop,
+            )
+            print(f"✓ CSV replay producer configured ({args.replay})")
+        except (ImportError, FileNotFoundError, ValueError) as e:
+            print(f"❌ ERROR: Could not create CsvFrameProducer: {e}")
             return 1
 
     print("PointCloud Hazard Detection Pipeline")

@@ -29,7 +29,7 @@ class StreamingIntegratedGUI:
     as frames are processed by the pipeline.
     """
     
-    def __init__(self, render_queue, config, initial_render_dict=None, pause_event=None):
+    def __init__(self, render_queue, config, initial_render_dict=None, pause_event=None, stacker=None):
         """
         Initialize streaming GUI.
         
@@ -43,6 +43,7 @@ class StreamingIntegratedGUI:
         self.config = config
         self.current_render_dict = initial_render_dict
         self.pause_event = pause_event
+        self.stacker = stacker
         
         # Streaming state
         self.running = True
@@ -69,6 +70,7 @@ class StreamingIntegratedGUI:
         self._create_visualization_panel()
         self._create_control_panel()
         self._create_view_mode_selector()
+        self._create_stacking_controls()
         self._create_parameter_panel()
         self._create_summary_panel()
         self._create_status_bar()
@@ -89,6 +91,46 @@ class StreamingIntegratedGUI:
         # Right panel - controls and parameters (30% width)
         self.control_frame = ttk.Frame(self.paned)
         self.paned.add(self.control_frame, weight=1)
+
+        # Wrap controls in a scrollable canvas to handle tall panels
+        self.control_canvas = tk.Canvas(self.control_frame, highlightthickness=0)
+        self.control_scrollbar = ttk.Scrollbar(
+            self.control_frame,
+            orient=tk.VERTICAL,
+            command=self.control_canvas.yview,
+        )
+        self.control_canvas.configure(yscrollcommand=self.control_scrollbar.set)
+
+        self.control_content = ttk.Frame(self.control_canvas, padding=10)
+        self.control_content.bind(
+            "<Configure>", lambda e: self.control_canvas.configure(scrollregion=self.control_canvas.bbox("all"))
+        )
+        self.control_canvas.create_window((0, 0), window=self.control_content, anchor="nw")
+
+        # Enable mouse wheel scrolling when pointer is over the control column
+        self.control_canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        self.control_canvas.bind_all("<Button-4>", self._on_mousewheel)  # Linux scroll up
+        self.control_canvas.bind_all("<Button-5>", self._on_mousewheel)  # Linux scroll down
+
+        # Keep canvas width synced to available space
+        self.control_frame.bind(
+            "<Configure>",
+            lambda e: self.control_canvas.configure(
+                width=max(0, e.width - self.control_scrollbar.winfo_width())
+            ),
+        )
+
+        self.control_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.control_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+
+    def _on_mousewheel(self, event):
+        """Scroll the control canvas with the mouse wheel."""
+        if hasattr(event, "delta") and event.delta:
+            self.control_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        elif event.num == 4:
+            self.control_canvas.yview_scroll(-3, "units")
+        elif event.num == 5:
+            self.control_canvas.yview_scroll(3, "units")
     
     def _create_visualization_panel(self):
         """Create matplotlib visualization with initial frame."""
@@ -115,7 +157,7 @@ class StreamingIntegratedGUI:
     
     def _create_control_panel(self):
         """Create streaming control buttons."""
-        control_group = ttk.LabelFrame(self.control_frame, text="Streaming Controls", padding=10)
+        control_group = ttk.LabelFrame(self.control_content, text="Streaming Controls", padding=10)
         control_group.pack(fill=tk.X, padx=10, pady=10)
         
         # Frame counter
@@ -133,6 +175,10 @@ class StreamingIntegratedGUI:
         # Queue size
         self.queue_label = ttk.Label(control_group, text="Queue: 0", font=('Arial', 10))
         self.queue_label.pack(pady=5)
+
+        # Stacker buffer depth
+        self.stacker_label = ttk.Label(control_group, text="Stack: -", font=('Arial', 10))
+        self.stacker_label.pack(pady=2)
         
         # Pause/Resume button
         self.pause_button = ttk.Button(
@@ -163,7 +209,7 @@ class StreamingIntegratedGUI:
     
     def _create_view_mode_selector(self):
         """Create view mode selection (Perspective / Top Down)."""
-        view_group = ttk.LabelFrame(self.control_frame, text="View Mode", padding=10)
+        view_group = ttk.LabelFrame(self.control_content, text="View Mode", padding=10)
         view_group.pack(fill=tk.X, padx=10, pady=10)
         
         self.view_var = tk.StringVar(value=self.view_mode)
@@ -189,10 +235,32 @@ class StreamingIntegratedGUI:
         # Re-render current frame with new view mode
         if self.current_render_dict is not None:
             self._update_visualization(self.current_render_dict)
+
+    def _create_stacking_controls(self):
+        """Create stacking controls - single enable/disable checkbox."""
+        stack_group = ttk.LabelFrame(self.control_content, text="Frame Stacking", padding=10)
+        stack_group.pack(fill=tk.X, padx=10, pady=10)
+
+        stack_cfg = self.config.get("stack", {})
+        self.var_stack_enabled = tk.BooleanVar(value=bool(stack_cfg.get("enabled", False)))
+
+        ttk.Checkbutton(
+            stack_group,
+            text="Enable frame stacking",
+            variable=self.var_stack_enabled,
+            command=self._on_stack_change
+        ).pack(anchor=tk.W, pady=(0, 4))
+
+        ttk.Label(
+            stack_group,
+            text="Merges last 8 frames\ninto a 4000-pt cloud",
+            font=('Arial', 9),
+            foreground='gray'
+        ).pack(anchor=tk.W)
     
     def _create_parameter_panel(self):
         """Create interactive parameter sliders with live updating."""
-        param_group = ttk.LabelFrame(self.control_frame, text="Pipeline Parameters", padding=10)
+        param_group = ttk.LabelFrame(self.control_content, text="Pipeline Parameters", padding=10)
         param_group.pack(fill=tk.X, padx=10, pady=10)
         
         # Info label
@@ -308,10 +376,19 @@ class StreamingIntegratedGUI:
         
         # Debounced write to disk
         write_config_debounced(self.root, self.config)
+
+    def _on_stack_change(self, *_):
+        """Handle stacking toggle and persist to config."""
+        if "stack" not in self.config:
+            self.config["stack"] = {}
+
+        self.config["stack"]["enabled"] = bool(self.var_stack_enabled.get())
+
+        write_config_debounced(self.root, self.config)
     
     def _create_summary_panel(self):
         """Create hazard summary display."""
-        summary_group = ttk.LabelFrame(self.control_frame, text="Current Hazards", padding=10)
+        summary_group = ttk.LabelFrame(self.control_content, text="Current Hazards", padding=10)
         summary_group.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
         
         # Create text widget for summary
@@ -561,6 +638,13 @@ Rocks: {summary['num_rock_hazards']}"""
             
             queue_size = self.render_queue.qsize()
             self.queue_label.config(text=f"Queue: {queue_size}")
+
+            if self.stacker is not None and self.config.get("stack", {}).get("enabled", False):
+                from pipeline.frame_stacker import WINDOW_SIZE
+                buf = len(self.stacker.buffer)
+                self.stacker_label.config(text=f"Stack: {buf}/{WINDOW_SIZE}")
+            else:
+                self.stacker_label.config(text="Stack: off")
             
         except Exception as e:
             print(f"Update loop error: {e}")
@@ -580,7 +664,7 @@ Rocks: {summary['num_rock_hazards']}"""
         self.root.mainloop()
 
 
-def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_event=None):
+def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_event=None, stacker=None):
     """
     Launch streaming integrated GUI.
     
@@ -589,8 +673,9 @@ def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_e
         config: Current configuration dictionary
         initial_render_dict: Optional initial frame to display
         pause_event: Optional threading.Event to control producer pause state
+        stacker: Optional FrameStacker instance for buffer depth display
     """
-    gui = StreamingIntegratedGUI(render_queue, config, initial_render_dict, pause_event)
+    gui = StreamingIntegratedGUI(render_queue, config, initial_render_dict, pause_event, stacker)
     gui.run()
 
 

@@ -130,8 +130,50 @@ class IntegratedGUI:
         paned.add(self.viz_frame, weight=3)
         
         # Right panel: Controls
-        self.control_frame = ttk.Frame(paned, relief=tk.RAISED, padding=10)
+        self.control_frame = ttk.Frame(paned, relief=tk.RAISED)
         paned.add(self.control_frame, weight=1)
+
+        # Wrap controls in a scrollable canvas so tall panels remain usable
+        self.control_canvas = tk.Canvas(self.control_frame, highlightthickness=0)
+        self.control_scrollbar = ttk.Scrollbar(
+            self.control_frame,
+            orient=tk.VERTICAL,
+            command=self.control_canvas.yview,
+        )
+        self.control_canvas.configure(yscrollcommand=self.control_scrollbar.set)
+
+        # Frame that actually holds the control widgets
+        self.control_content = ttk.Frame(self.control_canvas, padding=10)
+        self.control_content.bind(
+            "<Configure>", lambda e: self.control_canvas.configure(scrollregion=self.control_canvas.bbox("all"))
+        )
+        self.control_canvas.create_window((0, 0), window=self.control_content, anchor="nw")
+
+        # Enable mouse wheel scrolling when pointer is over the control column
+        self.control_canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        self.control_canvas.bind_all("<Button-4>", self._on_mousewheel)  # Linux scroll up
+        self.control_canvas.bind_all("<Button-5>", self._on_mousewheel)  # Linux scroll down
+
+        # Keep canvas width in sync with available space
+        self.control_frame.bind(
+            "<Configure>",
+            lambda e: self.control_canvas.configure(
+                width=max(0, e.width - self.control_scrollbar.winfo_width())
+            ),
+        )
+
+        self.control_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.control_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+
+    def _on_mousewheel(self, event):
+        """Scroll the control canvas with the mouse wheel."""
+        # Windows / macOS report event.delta; Linux may use Button-4/5
+        if hasattr(event, "delta") and event.delta:
+            self.control_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        elif event.num == 4:  # Scroll up
+            self.control_canvas.yview_scroll(-3, "units")
+        elif event.num == 5:  # Scroll down
+            self.control_canvas.yview_scroll(3, "units")
         
         # Populate panels
         self._create_visualization_panel()
@@ -156,7 +198,7 @@ class IntegratedGUI:
         
     def _create_parameter_panel(self):
         """Create parameter control sliders."""
-        param_frame = ttk.LabelFrame(self.control_frame, text="Parameters", padding=10)
+        param_frame = ttk.LabelFrame(self.control_content, text="Parameters", padding=10)
         param_frame.pack(fill=tk.BOTH, expand=False, pady=(0, 10))
         
         # Configure grid
@@ -246,7 +288,7 @@ class IntegratedGUI:
         
     def _create_summary_panel(self):
         """Display hazard summary information."""
-        summary_frame = ttk.LabelFrame(self.control_frame, text="Hazard Summary", padding=10)
+        summary_frame = ttk.LabelFrame(self.control_content, text="Hazard Summary", padding=10)
         summary_frame.pack(fill=tk.BOTH, expand=True)
         
         # Configure grid

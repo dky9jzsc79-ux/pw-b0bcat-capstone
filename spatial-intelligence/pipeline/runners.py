@@ -8,6 +8,7 @@ from pipeline.config_loader import load_config, reload_config
 from pipeline.manager import process_frame
 from pipeline.rendering import generate_passthrough_render_dict
 from interface.streaming_gui import launch_streaming_gui
+from pipeline.frame_stacker import FrameStacker, WINDOW_SIZE
 
 def run_continuous_mode_with_gui(
     pcd_path,
@@ -55,10 +56,15 @@ def run_continuous_mode_with_gui(
     
     # Load initial configuration
     config = load_config()
-    
+    stack_enabled = config.get("stack", {}).get("enabled", False)
+    stacker = FrameStacker()
+
     # Process first frame for initial display
     print("\nProcessing initial frame for GUI...")
     pcd_frame = o3d.io.read_point_cloud(str(pcd_path))
+    if stack_enabled:
+        stacker.add(pcd_frame)
+        # Initial frame goes through without waiting for a full batch
     if passthrough:
         initial_render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
     else:
@@ -79,6 +85,7 @@ def run_continuous_mode_with_gui(
     # Start consumer thread
     def consumer_worker():
         """Background thread that processes frames from queue."""
+        nonlocal stacker, stack_enabled
         frames_processed = 0
         last_config_reload = time.time()
         local_config = config.copy()
@@ -94,10 +101,19 @@ def run_continuous_mode_with_gui(
                     # Reload config periodically
                     if time.time() - last_config_reload > config_reload_interval:
                         local_config = reload_config()
+                        stack_enabled = local_config.get("stack", {}).get("enabled", False)
+                        if not stack_enabled:
+                            stacker.reset()
                         last_config_reload = time.time()
                     
                     # Get frame
                     pcd_frame = data_queue.get(timeout=1.0)
+
+                    if stack_enabled:
+                        stacker.add(pcd_frame)
+                        if not stacker.is_ready():
+                            continue  # Buffer filling - wait for 8 frames
+                        pcd_frame = stacker.drain()
                     
                     # Process frame - catch pipeline errors gracefully
                     try:
@@ -152,7 +168,7 @@ def run_continuous_mode_with_gui(
     print("Close GUI window to stop streaming\n")
     
     try:
-        launch_streaming_gui(render_queue, config, initial_render_dict, pause_event)
+        launch_streaming_gui(render_queue, config, initial_render_dict, pause_event, stacker)
     except KeyboardInterrupt:
         print("\nShutdown requested...")
     finally:
@@ -206,6 +222,8 @@ def run_continuous_mode(
     
     # Load initial configuration
     config = load_config()
+    stack_enabled = config.get("stack", {}).get("enabled", False)
+    stacker = FrameStacker()
     last_config_reload = time.time()
     
     # Start producer thread
@@ -239,10 +257,19 @@ def run_continuous_mode(
                 if time.time() - last_config_reload > config_reload_interval:
                     print(f"[Consumer] Reloading configuration...")
                     config = reload_config()
+                    stack_enabled = config.get("stack", {}).get("enabled", False)
+                    if not stack_enabled:
+                        stacker.reset()
                     last_config_reload = time.time()
                 
                 # Get frame from queue (with timeout to allow config reload)
                 pcd_frame = data_queue.get(timeout=1.0)
+
+                if stack_enabled:
+                    stacker.add(pcd_frame)
+                    if not stacker.is_ready():
+                        continue  # Buffer filling - wait for 8 frames
+                    pcd_frame = stacker.drain()
                 
                 # Process frame - catch pipeline errors gracefully
                 frame_start = time.time()
