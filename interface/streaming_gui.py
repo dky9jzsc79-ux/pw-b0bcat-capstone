@@ -90,6 +90,46 @@ class StreamingIntegratedGUI:
         # Right panel - controls and parameters (30% width)
         self.control_frame = ttk.Frame(self.paned)
         self.paned.add(self.control_frame, weight=1)
+
+        # Wrap controls in a scrollable canvas to handle tall panels
+        self.control_canvas = tk.Canvas(self.control_frame, highlightthickness=0)
+        self.control_scrollbar = ttk.Scrollbar(
+            self.control_frame,
+            orient=tk.VERTICAL,
+            command=self.control_canvas.yview,
+        )
+        self.control_canvas.configure(yscrollcommand=self.control_scrollbar.set)
+
+        self.control_content = ttk.Frame(self.control_canvas, padding=10)
+        self.control_content.bind(
+            "<Configure>", lambda e: self.control_canvas.configure(scrollregion=self.control_canvas.bbox("all"))
+        )
+        self.control_canvas.create_window((0, 0), window=self.control_content, anchor="nw")
+
+        # Enable mouse wheel scrolling when pointer is over the control column
+        self.control_canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        self.control_canvas.bind_all("<Button-4>", self._on_mousewheel)  # Linux scroll up
+        self.control_canvas.bind_all("<Button-5>", self._on_mousewheel)  # Linux scroll down
+
+        # Keep canvas width synced to available space
+        self.control_frame.bind(
+            "<Configure>",
+            lambda e: self.control_canvas.configure(
+                width=max(0, e.width - self.control_scrollbar.winfo_width())
+            ),
+        )
+
+        self.control_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.control_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+
+    def _on_mousewheel(self, event):
+        """Scroll the control canvas with the mouse wheel."""
+        if hasattr(event, "delta") and event.delta:
+            self.control_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        elif event.num == 4:
+            self.control_canvas.yview_scroll(-3, "units")
+        elif event.num == 5:
+            self.control_canvas.yview_scroll(3, "units")
     
     def _create_visualization_panel(self):
         """Create matplotlib visualization with initial frame."""
@@ -116,7 +156,7 @@ class StreamingIntegratedGUI:
     
     def _create_control_panel(self):
         """Create streaming control buttons."""
-        control_group = ttk.LabelFrame(self.control_frame, text="Streaming Controls", padding=10)
+        control_group = ttk.LabelFrame(self.control_content, text="Streaming Controls", padding=10)
         control_group.pack(fill=tk.X, padx=10, pady=10)
         
         # Frame counter
@@ -164,7 +204,7 @@ class StreamingIntegratedGUI:
     
     def _create_view_mode_selector(self):
         """Create view mode selection (Perspective / Top Down)."""
-        view_group = ttk.LabelFrame(self.control_frame, text="View Mode", padding=10)
+        view_group = ttk.LabelFrame(self.control_content, text="View Mode", padding=10)
         view_group.pack(fill=tk.X, padx=10, pady=10)
         
         self.view_var = tk.StringVar(value=self.view_mode)
@@ -193,7 +233,7 @@ class StreamingIntegratedGUI:
 
     def _create_stacking_controls(self):
         """Create stacking controls (mirrors view-mode style placement)."""
-        stack_group = ttk.LabelFrame(self.control_frame, text="Frame Stacking", padding=10)
+        stack_group = ttk.LabelFrame(self.control_content, text="Frame Stacking", padding=10)
         stack_group.pack(fill=tk.X, padx=10, pady=10)
 
         stack_cfg = self.config.get("stack", {})
@@ -246,7 +286,7 @@ class StreamingIntegratedGUI:
     
     def _create_parameter_panel(self):
         """Create interactive parameter sliders with live updating."""
-        param_group = ttk.LabelFrame(self.control_frame, text="Pipeline Parameters", padding=10)
+        param_group = ttk.LabelFrame(self.control_content, text="Pipeline Parameters", padding=10)
         param_group.pack(fill=tk.X, padx=10, pady=10)
         
         # Info label
@@ -385,7 +425,7 @@ class StreamingIntegratedGUI:
     
     def _create_summary_panel(self):
         """Create hazard summary display."""
-        summary_group = ttk.LabelFrame(self.control_frame, text="Current Hazards", padding=10)
+        summary_group = ttk.LabelFrame(self.control_content, text="Current Hazards", padding=10)
         summary_group.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
         
         # Create text widget for summary
