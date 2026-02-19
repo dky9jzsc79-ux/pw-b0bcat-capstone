@@ -29,7 +29,7 @@ class StreamingIntegratedGUI:
     as frames are processed by the pipeline.
     """
     
-    def __init__(self, render_queue, config, initial_render_dict=None, pause_event=None):
+    def __init__(self, render_queue, config, initial_render_dict=None, pause_event=None, stacker=None):
         """
         Initialize streaming GUI.
         
@@ -43,6 +43,7 @@ class StreamingIntegratedGUI:
         self.config = config
         self.current_render_dict = initial_render_dict
         self.pause_event = pause_event
+        self.stacker = stacker
         
         # Streaming state
         self.running = True
@@ -174,6 +175,10 @@ class StreamingIntegratedGUI:
         # Queue size
         self.queue_label = ttk.Label(control_group, text="Queue: 0", font=('Arial', 10))
         self.queue_label.pack(pady=5)
+
+        # Stacker buffer depth
+        self.stacker_label = ttk.Label(control_group, text="Stack: -", font=('Arial', 10))
+        self.stacker_label.pack(pady=2)
         
         # Pause/Resume button
         self.pause_button = ttk.Button(
@@ -232,57 +237,26 @@ class StreamingIntegratedGUI:
             self._update_visualization(self.current_render_dict)
 
     def _create_stacking_controls(self):
-        """Create stacking controls (mirrors view-mode style placement)."""
+        """Create stacking controls - single enable/disable checkbox."""
         stack_group = ttk.LabelFrame(self.control_content, text="Frame Stacking", padding=10)
         stack_group.pack(fill=tk.X, padx=10, pady=10)
 
         stack_cfg = self.config.get("stack", {})
         self.var_stack_enabled = tk.BooleanVar(value=bool(stack_cfg.get("enabled", False)))
-        self.var_stack_passthrough = tk.BooleanVar(value=bool(stack_cfg.get("apply_in_passthrough", False)))
-        self.var_stack_window = tk.IntVar(value=int(stack_cfg.get("window_size", 3)))
-        self.var_stack_voxel = tk.DoubleVar(value=float(stack_cfg.get("prefilter_voxel_size", 0.05)))
 
         ttk.Checkbutton(
             stack_group,
-            text="Enable stacking",
+            text="Enable frame stacking",
             variable=self.var_stack_enabled,
             command=self._on_stack_change
         ).pack(anchor=tk.W, pady=(0, 4))
 
-        ttk.Checkbutton(
+        ttk.Label(
             stack_group,
-            text="Apply in passthrough",
-            variable=self.var_stack_passthrough,
-            command=self._on_stack_change
-        ).pack(anchor=tk.W, pady=(0, 6))
-
-        ttk.Label(stack_group, text="Window size (frames)", font=('Arial', 9, 'bold')).pack(anchor=tk.W)
-        ttk.Scale(
-            stack_group,
-            from_=1,
-            to=8,
-            orient="horizontal",
-            variable=self.var_stack_window,
-            command=self._on_stack_change,
-            style='Thick.Horizontal.TScale',
-            length=250
-        ).pack(fill=tk.X, pady=(0, 4))
-        self.stack_window_label = ttk.Label(stack_group, text=f"{int(self.var_stack_window.get())} frames", font=('Arial', 10))
-        self.stack_window_label.pack(anchor=tk.W)
-
-        ttk.Label(stack_group, text="Prefilter voxel (m)", font=('Arial', 9, 'bold')).pack(anchor=tk.W, pady=(8, 0))
-        ttk.Scale(
-            stack_group,
-            from_=0.0,
-            to=0.20,
-            orient="horizontal",
-            variable=self.var_stack_voxel,
-            command=self._on_stack_change,
-            style='Thick.Horizontal.TScale',
-            length=250
-        ).pack(fill=tk.X, pady=(0, 4))
-        self.stack_voxel_label = ttk.Label(stack_group, text=f"{self.var_stack_voxel.get():.3f} m", font=('Arial', 10))
-        self.stack_voxel_label.pack(anchor=tk.W)
+            text="Merges last 8 frames\ninto a 4000-pt cloud",
+            font=('Arial', 9),
+            foreground='gray'
+        ).pack(anchor=tk.W)
     
     def _create_parameter_panel(self):
         """Create interactive parameter sliders with live updating."""
@@ -404,22 +378,11 @@ class StreamingIntegratedGUI:
         write_config_debounced(self.root, self.config)
 
     def _on_stack_change(self, *_):
-        """Handle stacking parameter changes and persist to config."""
+        """Handle stacking toggle and persist to config."""
         if "stack" not in self.config:
             self.config["stack"] = {}
 
-        # Clamp and store
-        window = max(1, int(self.var_stack_window.get()))
-        voxel = max(0.0, float(self.var_stack_voxel.get()))
-
         self.config["stack"]["enabled"] = bool(self.var_stack_enabled.get())
-        self.config["stack"]["apply_in_passthrough"] = bool(self.var_stack_passthrough.get())
-        self.config["stack"]["window_size"] = window
-        self.config["stack"]["prefilter_voxel_size"] = voxel
-
-        # Update labels
-        self.stack_window_label.config(text=f"{window} frames")
-        self.stack_voxel_label.config(text=f"{voxel:.3f} m")
 
         write_config_debounced(self.root, self.config)
     
@@ -675,6 +638,13 @@ Rocks: {summary['num_rock_hazards']}"""
             
             queue_size = self.render_queue.qsize()
             self.queue_label.config(text=f"Queue: {queue_size}")
+
+            if self.stacker is not None and self.config.get("stack", {}).get("enabled", False):
+                from pipeline.frame_stacker import WINDOW_SIZE
+                buf = len(self.stacker.buffer)
+                self.stacker_label.config(text=f"Stack: {buf}/{WINDOW_SIZE}")
+            else:
+                self.stacker_label.config(text="Stack: off")
             
         except Exception as e:
             print(f"Update loop error: {e}")
@@ -694,7 +664,7 @@ Rocks: {summary['num_rock_hazards']}"""
         self.root.mainloop()
 
 
-def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_event=None):
+def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_event=None, stacker=None):
     """
     Launch streaming integrated GUI.
     
@@ -703,8 +673,9 @@ def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_e
         config: Current configuration dictionary
         initial_render_dict: Optional initial frame to display
         pause_event: Optional threading.Event to control producer pause state
+        stacker: Optional FrameStacker instance for buffer depth display
     """
-    gui = StreamingIntegratedGUI(render_queue, config, initial_render_dict, pause_event)
+    gui = StreamingIntegratedGUI(render_queue, config, initial_render_dict, pause_event, stacker)
     gui.run()
 
 

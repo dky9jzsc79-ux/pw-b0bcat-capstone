@@ -14,14 +14,6 @@ from pathlib import Path
 # Default stack configuration (used if Parameters.json predates stacking support)
 STACK_DEFAULTS = {
     "enabled": False,
-    "window_size": 3,
-    "prefilter_voxel_size": 0.05,
-    "statistical_nb_neighbors": 20,
-    "statistical_std_ratio": 2.0,
-    "downsample_after_stack": False,
-    "output_voxel_size": 0.05,
-    "max_points": 200000,
-    "apply_in_passthrough": False,
 }
 
 
@@ -32,11 +24,11 @@ PARAMETERS_PATH = _PROJECT_ROOT / "Parameters.json"
 
 
 def _apply_stack_defaults(config: dict) -> dict:
-    """Ensure a 'stack' section exists with default values."""
-    merged = STACK_DEFAULTS.copy()
-    if 'stack' in config and isinstance(config['stack'], dict):
-        merged.update(config['stack'])
-    config['stack'] = merged
+    """Ensure a 'stack' section exists with an 'enabled' key."""
+    if 'stack' not in config or not isinstance(config['stack'], dict):
+        config['stack'] = STACK_DEFAULTS.copy()
+    else:
+        config['stack'].setdefault('enabled', False)
     return config
 
 
@@ -106,13 +98,7 @@ def load_config(force_reset: bool = False) -> dict:
     print(f"  RANSAC distance_threshold: {config['ransac']['distance_threshold']}m")
     print(f"  DBSCAN eps: {config['dbscan']['eps']}m, min_points: {config['dbscan']['min_points']}")
     stack_cfg = config.get('stack', {})
-    print(
-        "  Stack: enabled={enabled}, window={window}, prefilter_voxel={voxel}m".format(
-            enabled=stack_cfg.get('enabled', False),
-            window=stack_cfg.get('window_size', STACK_DEFAULTS['window_size']),
-            voxel=stack_cfg.get('prefilter_voxel_size', STACK_DEFAULTS['prefilter_voxel_size'])
-        )
-    )
+    print(f"  Stack: enabled={stack_cfg.get('enabled', False)}")
     
     return config
 

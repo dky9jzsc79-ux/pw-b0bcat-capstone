@@ -33,15 +33,7 @@
     },
     "stack": {
         "enabled": false,
-        "window_size": 3,
-        "prefilter_voxel_size": 0.05,
-        "statistical_nb_neighbors": 20,
-        "statistical_std_ratio": 2.0,
-        "downsample_after_stack": false,
-        "output_voxel_size": 0.05,
-        "max_points": 200000,
-        "apply_in_passthrough": false,
-        "comment": "Temporal stacking disabled by default; enable for static scenes to increase density"
+        "comment": "Enable temporal stacking: merges last 8 frames into a single PointCloud (max 4000 pts) before processing"
     },
     "visualization": {
         "axes_limits": {
