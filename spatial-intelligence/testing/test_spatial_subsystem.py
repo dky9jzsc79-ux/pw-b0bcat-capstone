@@ -49,13 +49,14 @@ def get_test_config():
     return {
         "_units": "All spatial values in meters (1.0 = 1 meter)",
         "sensor": {
-            "height_m": 0.5,
-            "tilt_deg": -41.0,
-            "expected_ground_z_m": -0.5,
+            "height_m": 2.0,
+            "tilt_deg": -26.0,
+            "expected_ground_z_m": -2.0,
             "max_range_m": 30.0,
-            "min_range_m": 0.65,
+            "min_range_m": 2.19,
             "fov_azimuth_deg": 55.0,
-            "fov_elevation_deg": 40.0
+            "fov_elevation_deg": 40.0,
+            "orientation": "standard"
         },
         "ransac": {
             "distance_threshold": 0.02,
@@ -115,7 +116,7 @@ class TestGroundSegmentation:
         """
         Test 4.1.1 (Ideal): Uniform flat ground.
         
-        Input: 1000 points on flat ground at Z=-0.5m
+        Input: 1000 points on flat ground at Z=-2.0m
         Expected: inlier_ratio ≈ 1.0, plane equation is horizontal (normal ≈ [0,0,1])
         """
         # Generate ideal flat ground

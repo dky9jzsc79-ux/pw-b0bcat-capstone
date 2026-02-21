@@ -254,9 +254,11 @@ def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, confi
     # This connects nearby depth-exceeding cells without creating false positives in 
     # regions with no measurements at all.
     # Kernel size should be ~2x the expected gap between sparse measurements
-    # For typical crater data at 4cm voxels with ~10% coverage, use 7x7 (~28cm bridging)
+    # Configurable via thresholds.closing_kernel (default 7)
     from scipy.ndimage import grey_dilation as depth_dilation, grey_erosion
-    closing_kernel = 7  # ~28cm bridging distance at 4cm voxels
+    closing_kernel = config['thresholds'].get('closing_kernel', 7)
+    if closing_kernel % 2 == 0:
+        closing_kernel += 1  # ensure odd
     depth_dilated = depth_dilation(depth_map_2d, size=(closing_kernel, closing_kernel))
     depth_closed = grey_erosion(depth_dilated, size=(closing_kernel, closing_kernel))
     

@@ -1,14 +1,16 @@
 {
   "_units": "All spatial values in meters (1.0 = 1 meter)",
   "sensor": {
-    "height_m": 0.5,
-    "tilt_deg": -41.0,
-    "expected_ground_z_m": -0.5,
+    "height_m": 2.0,
+    "tilt_deg": -26.0,
+    "expected_ground_z_m": -2.0,
     "max_range_m": 30.0,
-    "min_range_m": 0.65,
+    "min_range_m": 2.19,
     "fov_azimuth_deg": 55.0,
     "fov_elevation_deg": 40.0,
-    "comment": "Realistic deployment: 0.5m height, -41\u00b0 tilt for 30m far edge / 0.65m near edge coverage"
+    "orientation": "inverted",
+    "radar_axes": "xyz_elev_range_azim",
+    "comment": "LTV deployment (ADR-018): 2.0m height, -26\u00b0 tilt, inverted mount, IWR6843LEVM firmware axes x=elev y=range z=azim"
   },
   "ransac": {
     "distance_threshold": 0.02,
@@ -17,7 +19,7 @@
     "comment": "distance_threshold in meters"
   },
   "dbscan": {
-    "eps": 0.05,
+    "eps": 0.5,
     "min_points": 3,
     "comment": "eps in meters - 50cm for sparse lunar-scale hazards (50pts on 5m crater)"
   },
@@ -29,7 +31,12 @@
     "hazard_width": 0.2,
     "slope_degrees": 35,
     "depth_threshold": 0.04,
-    "comment": "voxel=50cm for sparse 500pt/30m data (~9% coverage); depth_window=2m; min_hazard=20cm, slope=35deg per TDC-86"
+    "closing_kernel": 7,
+    "comment": "voxel=50cm for sparse 500pt/30m data (~9% coverage); depth_window=2m; min_hazard=20cm, slope=35deg per TDC-86; closing_kernel must be odd"
+  },
+  "stack": {
+    "enabled": true,
+    "comment": "Enable temporal stacking: merges last 8 frames into a single PointCloud (max 4000 pts) before processing"
   },
   "visualization": {
     "axes_limits": {
@@ -99,23 +106,6 @@
       "comment": "Initial camera viewing angle in degrees"
     }
   },
-  "updated_unix_s": 1771534592.9867861,
-  "stack": {
-    "enabled": true,
-    "window_size": 8,
-    "prefilter_voxel_size": 0.2,
-    "statistical_nb_neighbors": 20,
-    "statistical_std_ratio": 2.0,
-    "downsample_after_stack": false,
-    "output_voxel_size": 0.05,
-    "max_points": 200000,
-    "apply_in_passthrough": false
-  },
-  "interface": {
-    "dbscan": {
-      "epsilon_m": 0.05,
-      "min_points": 3
-    },
-    "ransac_distance_threshold_cm": 2.0
-  }
+  "updated_unix_s": 1771703977.837727,
+  "interface": {}
 }

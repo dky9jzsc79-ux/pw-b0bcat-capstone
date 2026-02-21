@@ -53,7 +53,7 @@ class StreamingIntegratedGUI:
         self.last_update_time = time.time()
         
         # View mode state
-        self.view_mode = 'perspective'  # 'perspective', 'top_down'
+        self.view_mode = 'perspective'  # 'perspective', 'top_down', 'side_yz'
         
         # Create main window
         self.root = tk.Tk()
@@ -217,6 +217,7 @@ class StreamingIntegratedGUI:
         view_modes = [
             ('perspective', 'Perspective (3D)'),
             ('top_down', 'Top Down (XY)'),
+            ('side_yz', 'Side (YZ)'),
         ]
         
         for mode, label in view_modes:
@@ -475,10 +476,19 @@ class StreamingIntegratedGUI:
             for bbox in render_dict['bounding_boxes']:
                 self._draw_bbox(ax, bbox)
             
-            # Set labels and title
-            ax.set_xlabel('X (m)')
-            ax.set_ylabel('Y (m)')
-            ax.set_zlabel('Z (m)')
+            # Set labels based on view mode
+            if self.view_mode == 'top_down':
+                ax.set_xlabel('X Lateral (m)')
+                ax.set_ylabel('Y Range (m)')
+                ax.set_zlabel('Z Height (m)')
+            elif self.view_mode == 'side_yz':
+                ax.set_xlabel('X Lateral (m)')
+                ax.set_ylabel('Y Range (m)')
+                ax.set_zlabel('Z Height (m)')
+            else:
+                ax.set_xlabel('X Lateral (m)')
+                ax.set_ylabel('Y Range (m)')
+                ax.set_zlabel('Z Height (m)')
             
             summary = render_dict['hazard_summary']
             title = f"Frame {self.frames_displayed} | Hazards: {summary['total_hazards']}"
@@ -498,7 +508,9 @@ class StreamingIntegratedGUI:
             
             # Set view based on view mode
             if self.view_mode == 'top_down':
-                ax.view_init(elev=90, azim=-90)  # Looking straight down at XY plane
+                ax.view_init(elev=90, azim=-90)  # Looking straight down Z axis at XY plane
+            elif self.view_mode == 'side_yz':
+                ax.view_init(elev=0, azim=0)  # Looking along X axis at YZ plane
             else:  # perspective
                 ax.view_init(elev=20, azim=45)
             
