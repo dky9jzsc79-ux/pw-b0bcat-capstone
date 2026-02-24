@@ -88,13 +88,9 @@ def resolve_config_path(config_file):
 def serialConfig(configFileName):
     """Configure the serial ports and send the config to the radar"""
     
-    # Raspberry Pi with CP2105 (Silicon Labs Dual UART Bridge)
-    CLIport = serial.Serial('/dev/ttyUSB0', 115200)
-    Dataport = serial.Serial('/dev/ttyUSB1', 921600)
-    
-    # Windows - comment out if using Raspberry Pi
-    # CLIport = serial.Serial('COM6', 115200)
-    # Dataport = serial.Serial('COM5', 921600)
+    # Raspberry Pi with XDS110 (on-board debug probe)
+    CLIport = serial.Serial('/dev/ttyACM0', 115200)
+    Dataport = serial.Serial('/dev/ttyACM1', 921600)
 
     # Read the configuration file and send it to the board
     config_path = resolve_config_path(configFileName)
