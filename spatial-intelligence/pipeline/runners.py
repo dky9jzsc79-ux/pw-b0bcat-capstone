@@ -7,7 +7,6 @@ from pipeline.data_producer import FrameProducer
 from pipeline.config_loader import load_config, reload_config
 from pipeline.manager import process_frame
 from pipeline.rendering import generate_passthrough_render_dict
-from interface.streaming_gui import launch_streaming_gui
 from pipeline.frame_stacker import FrameStacker, WINDOW_SIZE
 
 def run_continuous_mode_with_gui(
@@ -168,6 +167,7 @@ def run_continuous_mode_with_gui(
     print("Close GUI window to stop streaming\n")
     
     try:
+        from interface.streaming_gui import launch_streaming_gui
         launch_streaming_gui(render_queue, config, initial_render_dict, pause_event, stacker)
     except KeyboardInterrupt:
         print("\nShutdown requested...")
