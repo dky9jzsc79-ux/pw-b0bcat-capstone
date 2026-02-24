@@ -5,6 +5,7 @@ import open3d as o3d
 from queue import Queue, LifoQueue, Empty
 from pipeline.data_producer import FrameProducer
 from pipeline.config_loader import load_config, reload_config
+from pipeline.coordinate_transform import radar_to_world
 from pipeline.manager import process_frame
 from pipeline.rendering import generate_passthrough_render_dict
 from pipeline.frame_stacker import FrameStacker, WINDOW_SIZE
@@ -61,6 +62,7 @@ def run_continuous_mode_with_gui(
     # Process first frame for initial display
     print("\nProcessing initial frame for GUI...")
     pcd_frame = o3d.io.read_point_cloud(str(pcd_path))
+    pcd_frame = radar_to_world(pcd_frame, config)
     if stack_enabled:
         stacker.add(pcd_frame)
         # Initial frame goes through without waiting for a full batch
@@ -114,6 +116,9 @@ def run_continuous_mode_with_gui(
                             continue  # Buffer filling - wait for 8 frames
                         pcd_frame = stacker.drain()
                     
+                    # Radar-to-world transform (no-op when orientation is "standard")
+                    pcd_frame = radar_to_world(pcd_frame, local_config)
+
                     # Process frame - catch pipeline errors gracefully
                     try:
                         if passthrough:
@@ -271,6 +276,9 @@ def run_continuous_mode(
                         continue  # Buffer filling - wait for 8 frames
                     pcd_frame = stacker.drain()
                 
+                # Radar-to-world transform (no-op when orientation is "standard")
+                pcd_frame = radar_to_world(pcd_frame, config)
+
                 # Process frame - catch pipeline errors gracefully
                 frame_start = time.time()
                 try:

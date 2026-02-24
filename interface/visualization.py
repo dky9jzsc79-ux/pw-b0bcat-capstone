@@ -7,11 +7,13 @@ Creates matplotlib 3D scatter plots to visualize:
 - Hazard bounding boxes (red for rocks, orange for craters)
 - Hazard summary information
 
-Coordinate System:
+Coordinate System (world frame, post-transform per ADR-018):
+- X: Lateral (left-right)
+- Y: Forward (range direction)
+- Z: Up (height axis)
 - All coordinates in meters (1.0 = 1 meter)
-- Operational axes: X/Y range ±15m (30m total), Z range 0-10m
-- Sensor origin at (0, 0, 0.5) with ground at Z ≈ -0.5m
-- FOV: ±55° azimuth, ±40° elevation
+- Sensor origin at (0, 0, 0), ground at Z ≈ -2.0m
+- FoV: ±55° azimuth, ±40° elevation
 """
 
 import numpy as np
@@ -98,9 +100,9 @@ def create_visualization_figure(render_dict, config=None, figsize=(12, 10)):
                          fontsize=text_sizes.get('bbox_labels', 10))
     
     # Set labels and title
-    ax.set_xlabel('X (m)', fontsize=text_sizes['axis_labels'])
-    ax.set_ylabel('Y (m)', fontsize=text_sizes['axis_labels'])
-    ax.set_zlabel('Z (m)', fontsize=text_sizes['axis_labels'])
+    ax.set_xlabel('X Lateral (m)', fontsize=text_sizes['axis_labels'])
+    ax.set_ylabel('Y Range (m)', fontsize=text_sizes['axis_labels'])
+    ax.set_zlabel('Z Height (m)', fontsize=text_sizes['axis_labels'])
     
     # Create title with hazard summary
     slope_status = 'HAZARDOUS' if hazard_summary['slope_hazard'] else 'SAFE'

@@ -1,6 +1,7 @@
 import queue
 import threading
 import numpy as np
+from pipeline.coordinate_transform import radar_to_world
 from pipeline.ground_plane import segment_and_filter
 from pipeline.hazard_detection import detect_positive_hazards, detect_negative_hazards
 from pipeline.classification import classify_hazards
@@ -22,6 +23,11 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True):
     Raises:
         GroundPlaneReliabilityError: If ground plane segmentation fails reliability check
     """
+
+    # Stage 0: Radar-to-world coordinate transform (ADR-018)
+    # Converts radar-native axes to pipeline world frame (X=lateral, Y=forward, Z=up).
+    # No-op when sensor.orientation is "standard" (test data / simulation).
+    pcd_frame = radar_to_world(pcd_frame, config)
 
     # Optional guard: if a stacked frame is too dense, downsample to control latency
     stack_cfg = config.get('stack', {}) if isinstance(config, dict) else {}

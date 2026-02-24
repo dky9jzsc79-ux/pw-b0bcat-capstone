@@ -1,5 +1,7 @@
 # **ADR-015: Optimal Sensor Mounting Configuration**
 
+**Status: Superseded by [ADR-018](ADR-018_LTV_Sensor_Mounting.md)**
+
 Date: 2026-01-31  
 Deciders: Team
 

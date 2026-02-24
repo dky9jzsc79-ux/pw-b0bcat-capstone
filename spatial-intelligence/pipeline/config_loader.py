@@ -16,6 +16,12 @@ STACK_DEFAULTS = {
     "enabled": False,
 }
 
+# Default sensor orientation (backward compat for configs predating ADR-018)
+SENSOR_ORIENTATION_DEFAULTS = {
+    "orientation": "standard",
+    "radar_axes": "xyz_azim_range_elev",
+}
+
 
 # Configuration file paths (relative to project root, not spatial-intelligence)
 _PROJECT_ROOT = Path(__file__).parent.parent.parent  # spatial-intelligence/../ = project root
@@ -29,6 +35,14 @@ def _apply_stack_defaults(config: dict) -> dict:
         config['stack'] = STACK_DEFAULTS.copy()
     else:
         config['stack'].setdefault('enabled', False)
+    return config
+
+
+def _apply_sensor_defaults(config: dict) -> dict:
+    """Ensure sensor section has orientation keys (backward compat for pre-ADR-018 configs)."""
+    if 'sensor' in config and isinstance(config['sensor'], dict):
+        for key, default_val in SENSOR_ORIENTATION_DEFAULTS.items():
+            config['sensor'].setdefault(key, default_val)
     return config
 
 
@@ -84,14 +98,16 @@ def load_config(force_reset: bool = False) -> dict:
     with open(PARAMETERS_PATH, 'r') as f:
         config = json.load(f)
     
-    # Apply stack defaults (for older Parameters.json files)
+    # Apply defaults for older config files
     _apply_stack_defaults(config)
+    _apply_sensor_defaults(config)
 
     # Print configuration summary
     print("Configuration loaded (all spatial units in meters):")
     if 'sensor' in config:
+        orientation = config['sensor'].get('orientation', 'standard')
         print(f"  Sensor height: {config['sensor']['height_m']}m, ground at Z={config['sensor']['expected_ground_z_m']}m")
-        print(f"  Max range: {config['sensor']['max_range_m']}m")
+        print(f"  Max range: {config['sensor']['max_range_m']}m, orientation: {orientation}")
     print(f"  Voxel size: {config['thresholds']['voxel_size']}m ({config['thresholds']['voxel_size']*100:.0f}cm)")
     print(f"  Min hazard size: {config['thresholds'].get('min_hazard_size', 0.20)}m")
     print(f"  Slope threshold: {config['thresholds']['slope_degrees']}°")
@@ -122,7 +138,7 @@ def reload_config() -> dict:
         )
     
     with open(PARAMETERS_PATH, 'r') as f:
-        return _apply_stack_defaults(json.load(f))
+        return _apply_sensor_defaults(_apply_stack_defaults(json.load(f)))
 
 
 if __name__ == "__main__":
