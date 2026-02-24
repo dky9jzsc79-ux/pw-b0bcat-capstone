@@ -85,12 +85,11 @@ def resolve_config_path(config_file):
         return root_path
     return os.path.join(SCRIPT_ROOT, 'DSP_cfg', config_file)
 
-def serialConfig(configFileName):
+def serialConfig(configFileName, cli_port='/dev/ttyACM0', data_port='/dev/ttyACM1'):
     """Configure the serial ports and send the config to the radar"""
     
-    # Raspberry Pi with XDS110 (on-board debug probe)
-    CLIport = serial.Serial('/dev/ttyACM0', 115200)
-    Dataport = serial.Serial('/dev/ttyACM1', 921600)
+    CLIport = serial.Serial(cli_port, 115200)
+    Dataport = serial.Serial(data_port, 921600)
 
     # Read the configuration file and send it to the board
     config_path = resolve_config_path(configFileName)
@@ -197,8 +196,8 @@ class UartFrameProducer:
     used interchangeably in the pipeline runner (see ADR-016).
     """
 
-    def __init__(self, config_file: str, cli_port: str = '/dev/ttyUSB0',
-                 data_port: str = '/dev/ttyUSB1', csv_dir: str = None):
+    def __init__(self, config_file: str, cli_port: str = '/dev/ttyACM0',
+                 data_port: str = '/dev/ttyACM1', csv_dir: str = None):
         self.config_file = config_file
         self.cli_port = cli_port
         self.data_port = data_port
@@ -211,7 +210,9 @@ class UartFrameProducer:
         CLIport = None
         Dataport = None
         try:
-            CLIport, Dataport = serialConfig(self.config_file)
+            CLIport, Dataport = serialConfig(self.config_file,
+                                             cli_port=self.cli_port,
+                                             data_port=self.data_port)
         except Exception as e:
             raise RuntimeError(
                 f"UartFrameProducer: failed to open serial ports "
