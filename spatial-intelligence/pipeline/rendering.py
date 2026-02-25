@@ -151,8 +151,9 @@ def generate_dbscan_only_render_dict(cluster_list, noise_PC, verbose=True):
     detection.  All original points have been partitioned by DBSCAN into
     clusters (potential objects) and noise (unclustered points).
 
-    Cluster points are coloured per-cluster using a simple colour wheel;
-    noise points are rendered in grey.
+    Each cluster gets a red axis-aligned bounding box identical to the rock
+    hazard boxes produced by the full pipeline.  All points (cluster and
+    noise) are rendered in grey.
 
     Args:
         cluster_list: List of Open3D PointClouds (one per DBSCAN cluster).
@@ -162,53 +163,54 @@ def generate_dbscan_only_render_dict(cluster_list, noise_PC, verbose=True):
     Returns:
         dict: render_dict compatible with the streaming GUI.
     """
-    # Build per-cluster colour array
-    CLUSTER_COLOURS = [
-        [1.0, 0.0, 0.0],   # red
-        [0.0, 1.0, 0.0],   # green
-        [0.0, 0.5, 1.0],   # blue
-        [1.0, 1.0, 0.0],   # yellow
-        [1.0, 0.0, 1.0],   # magenta
-        [0.0, 1.0, 1.0],   # cyan
-        [1.0, 0.5, 0.0],   # orange
-        [0.5, 0.0, 1.0],   # purple
-    ]
+    # Collect all cluster points (rendered alongside noise in grey)
+    all_point_arrays = []
+    if len(noise_PC.points) > 0:
+        all_point_arrays.append(np.asarray(noise_PC.points))
 
-    cluster_point_arrays = []
-    cluster_color_arrays = []
+    # Build bounding boxes for each cluster (red, same format as rock hazards)
+    bounding_box_list = []
     for idx, cluster_pc in enumerate(cluster_list):
         pts = np.asarray(cluster_pc.points)
         if len(pts) == 0:
             continue
-        colour = CLUSTER_COLOURS[idx % len(CLUSTER_COLOURS)]
-        cluster_point_arrays.append(pts)
-        cluster_color_arrays.append(np.tile(colour, (len(pts), 1)))
+        all_point_arrays.append(pts)
 
-    if cluster_point_arrays:
-        all_cluster_pts = np.vstack(cluster_point_arrays)
-        all_cluster_clr = np.vstack(cluster_color_arrays)
+        bbox = cluster_pc.get_axis_aligned_bounding_box()
+        min_bound = np.asarray(bbox.get_min_bound())
+        max_bound = np.asarray(bbox.get_max_bound())
+        center = np.asarray(bbox.get_center())
+        extent = bbox.get_extent()
+
+        bounding_box_list.append({
+            'type': 'rock',
+            'min_bound': min_bound.tolist(),
+            'max_bound': max_bound.tolist(),
+            'center': center.tolist(),
+            'extent': extent.tolist(),
+            'volume': float(np.prod(extent)),
+            'color': [1.0, 0.0, 0.0],  # RGB red
+        })
+
+    if all_point_arrays:
+        all_points = np.vstack(all_point_arrays)
     else:
-        all_cluster_pts = np.empty((0, 3))
-        all_cluster_clr = np.empty((0, 3))
+        all_points = np.empty((0, 3))
+    all_colors = np.tile([0.5, 0.5, 0.5], (len(all_points), 1))  # Grey
 
-    noise_points = np.asarray(noise_PC.points)
-    noise_colors = np.tile([0.5, 0.5, 0.5], (len(noise_points), 1))
-
-    # Put noise in ground_points (rendered first / larger layer) and clusters
-    # in noise_points (rendered on top) so clusters stand out visually.
     render_dict = {
-        'ground_points': noise_points,
-        'ground_colors': noise_colors,
-        'noise_points': all_cluster_pts,
-        'noise_colors': all_cluster_clr,
-        'bounding_boxes': [],
+        'ground_points': all_points,
+        'ground_colors': all_colors,
+        'noise_points': np.empty((0, 3)),
+        'noise_colors': np.empty((0, 3)),
+        'bounding_boxes': bounding_box_list,
         'hazard_summary': {
-            'total_hazards': 0,
+            'total_hazards': len(bounding_box_list),
             'slope_hazard': False,
             'slope_angle_deg': 0.0,
             'crater_detected': False,
             'num_crater_hazards': 0,
-            'num_rock_hazards': len(cluster_list),
+            'num_rock_hazards': len(bounding_box_list),
         },
         'plane_equation': {
             'coefficients': [0.0, 0.0, 1.0, 0.0],
@@ -219,8 +221,13 @@ def generate_dbscan_only_render_dict(cluster_list, noise_PC, verbose=True):
 
     if verbose:
         print(f"\n  === RENDER DICTIONARY ASSEMBLED (DBSCAN-Only) ===")
-        print(f"  Clusters: {len(cluster_list)} ({len(all_cluster_pts)} pts)")
-        print(f"  Noise:    {len(noise_points)} pts")
+        print(f"  Clusters: {len(cluster_list)} ({len(bounding_box_list)} with bounding boxes)")
+        print(f"  Total points: {len(all_points)}")
+        for bb in bounding_box_list:
+            c = bb['center']
+            e = bb['extent']
+            print(f"    BBox at ({c[0]:.2f}, {c[1]:.2f}, {c[2]:.2f})  "
+                  f"{e[0]:.2f}m x {e[1]:.2f}m x {e[2]:.2f}m")
 
     return render_dict
 
