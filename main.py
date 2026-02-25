@@ -22,7 +22,7 @@ import open3d as o3d
 # Import pipeline modules
 from pipeline.config_loader import load_config
 from pipeline.ground_plane import GroundPlaneReliabilityError
-from pipeline.manager import process_frame
+from pipeline.manager import process_frame, process_frame_dbscan_only
 from pipeline.runners import run_continuous_mode, run_continuous_mode_with_gui
 
 
@@ -72,6 +72,12 @@ Examples:
   python main.py --continuous-gui --passthrough --infinite   # Passthrough with GUI, run forever
   python main.py --continuous --passthrough --frames 50      # Passthrough console, 50 frames
   python main.py --continuous-gui --live --passthrough        # Live radar passthrough with GUI
+
+  # DBSCAN-only mode - skip ground plane & negative hazard detection
+  python main.py --dbscan-only                                # Single-frame DBSCAN-only
+  python main.py --continuous-gui --dbscan-only --infinite     # Streaming DBSCAN-only with GUI
+  python main.py --continuous --dbscan-only --frames 50        # Console DBSCAN-only, 50 frames
+  python main.py --continuous-gui --live --dbscan-only         # Live radar DBSCAN-only with GUI
 
   # Test landscape visualizer - View generated test scenes
   python main.py --test-viz                         # Launch with default 'mixed' scene
@@ -156,6 +162,11 @@ Examples:
         help='Render raw PointCloud frames from the data-link producer, bypassing all spatial-intelligence processing'
     )
     parser.add_argument(
+        '--dbscan-only',
+        action='store_true',
+        help='Skip ground plane segmentation and negative hazard detection; run only coordinate transform, DBSCAN clustering, and rendering'
+    )
+    parser.add_argument(
         '--config',
         type=str,
         default=None,
@@ -222,6 +233,11 @@ Examples:
     # Validate --passthrough flag usage
     if args.passthrough and not (args.continuous or args.continuous_gui):
         print("❌ ERROR: --passthrough requires --continuous or --continuous-gui")
+        return 1
+
+    # Validate --dbscan-only flag usage
+    if args.dbscan_only and args.passthrough:
+        print("❌ ERROR: --dbscan-only and --passthrough are mutually exclusive")
         return 1
 
     # Build live producer if requested
@@ -329,7 +345,8 @@ Examples:
                 parallel=not args.sequential,
                 config_reload_interval=5.0,
                 producer=live_producer,
-                passthrough=args.passthrough
+                passthrough=args.passthrough,
+                dbscan_only=args.dbscan_only
             )
             return 0
         except KeyboardInterrupt:
@@ -353,7 +370,8 @@ Examples:
                 parallel=not args.sequential,
                 config_reload_interval=5.0,
                 producer=live_producer,
-                passthrough=args.passthrough
+                passthrough=args.passthrough,
+                dbscan_only=args.dbscan_only
             )
             return 0
         except KeyboardInterrupt:
@@ -376,7 +394,10 @@ Examples:
     # Execute pipeline (with parallel execution unless --sequential specified)
     try:
         parallel = not args.sequential
-        render_dict = process_frame(pcd_frame, config, parallel=parallel)
+        if args.dbscan_only:
+            render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=True)
+        else:
+            render_dict = process_frame(pcd_frame, config, parallel=parallel)
         
         # Display summary
         print("\n" + "="*60)

@@ -6,7 +6,7 @@ from queue import Queue, LifoQueue, Empty
 from pipeline.data_producer import FrameProducer
 from pipeline.config_loader import load_config, reload_config
 from pipeline.coordinate_transform import radar_to_world
-from pipeline.manager import process_frame
+from pipeline.manager import process_frame, process_frame_dbscan_only
 from pipeline.rendering import generate_passthrough_render_dict
 from pipeline.frame_stacker import FrameStacker, WINDOW_SIZE
 
@@ -17,7 +17,8 @@ def run_continuous_mode_with_gui(
     parallel=True,
     config_reload_interval=5.0,
     producer=None,
-    passthrough=False
+    passthrough=False,
+    dbscan_only=False
 ):
     """
     Run continuous streaming mode with real-time GUI visualization.
@@ -31,12 +32,16 @@ def run_continuous_mode_with_gui(
         producer: Optional pre-configured frame producer (e.g. UartFrameProducer).
                   If None, a simulated FrameProducer is created from pcd_path.
         passthrough: If True, render raw PointCloud frames without pipeline processing.
+        dbscan_only: If True, skip ground plane and negative hazard detection;
+                     only coordinate transform, DBSCAN, and rendering are executed.
     """
     
     print("\n" + "="*60)
     print("CONTINUOUS STREAMING MODE WITH GUI")
     if passthrough:
         print("  ** PASSTHROUGH MODE: Pipeline processing bypassed **")
+    if dbscan_only:
+        print("  ** DBSCAN-ONLY MODE: Ground plane & negative hazard detection bypassed **")
     print("="*60)
     print(f"Configuration:")
     print(f"  - Frame rate: {frame_rate} Hz")
@@ -68,6 +73,8 @@ def run_continuous_mode_with_gui(
         # Initial frame goes through without waiting for a full batch
     if passthrough:
         initial_render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
+    elif dbscan_only:
+        initial_render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=False)
     else:
         initial_render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
     render_queue.put(initial_render_dict)
@@ -123,6 +130,8 @@ def run_continuous_mode_with_gui(
                     try:
                         if passthrough:
                             render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
+                        elif dbscan_only:
+                            render_dict = process_frame_dbscan_only(pcd_frame, local_config, verbose=False)
                         else:
                             render_dict = process_frame(pcd_frame, local_config, parallel=parallel, verbose=False)
                         
@@ -192,7 +201,8 @@ def run_continuous_mode(
     parallel=True,
     config_reload_interval=5.0,
     producer=None,
-    passthrough=False
+    passthrough=False,
+    dbscan_only=False
 ):
     """
     Run pipeline in continuous streaming mode with producer/consumer pattern.
@@ -206,12 +216,16 @@ def run_continuous_mode(
         producer: Optional pre-configured frame producer (e.g. UartFrameProducer).
                   If None, a simulated FrameProducer is created from pcd_path.
         passthrough: If True, render raw PointCloud frames without pipeline processing.
+        dbscan_only: If True, skip ground plane and negative hazard detection;
+                     only coordinate transform, DBSCAN, and rendering are executed.
     """
     
     print("\n" + "="*60)
     print("CONTINUOUS PROCESSING MODE")
     if passthrough:
         print("  ** PASSTHROUGH MODE: Pipeline processing bypassed **")
+    if dbscan_only:
+        print("  ** DBSCAN-ONLY MODE: Ground plane & negative hazard detection bypassed **")
     print("="*60)
     print(f"Configuration:")
     print(f"  - Frame rate: {frame_rate} Hz")
@@ -284,6 +298,8 @@ def run_continuous_mode(
                 try:
                     if passthrough:
                         render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
+                    elif dbscan_only:
+                        render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=False)
                     else:
                         render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
                     frame_duration = time.time() - frame_start

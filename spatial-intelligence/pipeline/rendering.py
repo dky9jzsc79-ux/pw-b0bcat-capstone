@@ -143,6 +143,88 @@ def generate_render_dict(ground_PC, noise_PC, bounding_box_list, hazard_summary,
     return render_dict
 
 
+def generate_dbscan_only_render_dict(cluster_list, noise_PC, verbose=True):
+    """
+    Create a render dictionary from DBSCAN-only pipeline results.
+
+    In this mode there is no ground plane segmentation and no negative hazard
+    detection.  All original points have been partitioned by DBSCAN into
+    clusters (potential objects) and noise (unclustered points).
+
+    Cluster points are coloured per-cluster using a simple colour wheel;
+    noise points are rendered in grey.
+
+    Args:
+        cluster_list: List of Open3D PointClouds (one per DBSCAN cluster).
+        noise_PC: Open3D PointCloud of noise points (DBSCAN label -1).
+        verbose: Print a short status line (default: True).
+
+    Returns:
+        dict: render_dict compatible with the streaming GUI.
+    """
+    # Build per-cluster colour array
+    CLUSTER_COLOURS = [
+        [1.0, 0.0, 0.0],   # red
+        [0.0, 1.0, 0.0],   # green
+        [0.0, 0.5, 1.0],   # blue
+        [1.0, 1.0, 0.0],   # yellow
+        [1.0, 0.0, 1.0],   # magenta
+        [0.0, 1.0, 1.0],   # cyan
+        [1.0, 0.5, 0.0],   # orange
+        [0.5, 0.0, 1.0],   # purple
+    ]
+
+    cluster_point_arrays = []
+    cluster_color_arrays = []
+    for idx, cluster_pc in enumerate(cluster_list):
+        pts = np.asarray(cluster_pc.points)
+        if len(pts) == 0:
+            continue
+        colour = CLUSTER_COLOURS[idx % len(CLUSTER_COLOURS)]
+        cluster_point_arrays.append(pts)
+        cluster_color_arrays.append(np.tile(colour, (len(pts), 1)))
+
+    if cluster_point_arrays:
+        all_cluster_pts = np.vstack(cluster_point_arrays)
+        all_cluster_clr = np.vstack(cluster_color_arrays)
+    else:
+        all_cluster_pts = np.empty((0, 3))
+        all_cluster_clr = np.empty((0, 3))
+
+    noise_points = np.asarray(noise_PC.points)
+    noise_colors = np.tile([0.5, 0.5, 0.5], (len(noise_points), 1))
+
+    # Put noise in ground_points (rendered first / larger layer) and clusters
+    # in noise_points (rendered on top) so clusters stand out visually.
+    render_dict = {
+        'ground_points': noise_points,
+        'ground_colors': noise_colors,
+        'noise_points': all_cluster_pts,
+        'noise_colors': all_cluster_clr,
+        'bounding_boxes': [],
+        'hazard_summary': {
+            'total_hazards': 0,
+            'slope_hazard': False,
+            'slope_angle_deg': 0.0,
+            'crater_detected': False,
+            'num_crater_hazards': 0,
+            'num_rock_hazards': len(cluster_list),
+        },
+        'plane_equation': {
+            'coefficients': [0.0, 0.0, 1.0, 0.0],
+            'normal': [0.0, 0.0, 1.0],
+        },
+        'reliability_warning': False,
+    }
+
+    if verbose:
+        print(f"\n  === RENDER DICTIONARY ASSEMBLED (DBSCAN-Only) ===")
+        print(f"  Clusters: {len(cluster_list)} ({len(all_cluster_pts)} pts)")
+        print(f"  Noise:    {len(noise_points)} pts")
+
+    return render_dict
+
+
 def generate_passthrough_render_dict(pcd_frame, verbose=True):
     """
     Create a render dictionary directly from a raw Open3D PointCloud,
