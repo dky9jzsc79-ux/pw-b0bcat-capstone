@@ -5,7 +5,66 @@ from pipeline.coordinate_transform import radar_to_world
 from pipeline.ground_plane import segment_and_filter
 from pipeline.hazard_detection import detect_positive_hazards, detect_negative_hazards
 from pipeline.classification import classify_hazards
-from pipeline.rendering import generate_render_dict
+from pipeline.rendering import generate_render_dict, generate_dbscan_only_render_dict
+
+
+def _downsample_if_needed(pcd_frame, config):
+    """Optionally voxel-downsample a stacked frame to control latency."""
+    stack_cfg = config.get('stack', {}) if isinstance(config, dict) else {}
+    max_points = stack_cfg.get('max_points', 0) or 0
+    if max_points:
+        point_count = len(np.asarray(pcd_frame.points))
+        if point_count > max_points:
+            voxel = (
+                stack_cfg.get('output_voxel_size')
+                or stack_cfg.get('prefilter_voxel_size')
+                or config.get('thresholds', {}).get('voxel_size', 0.05)
+            )
+            if voxel:
+                pcd_frame = pcd_frame.voxel_down_sample(voxel)
+    return pcd_frame
+
+
+def process_frame_dbscan_only(pcd_frame, config, verbose=True):
+    """
+    Execute a reduced pipeline: coordinate transform → DBSCAN → render.
+
+    Skips ground plane segmentation (RANSAC), negative hazard detection,
+    and hazard classification.  All points are fed directly into DBSCAN
+    clustering, and the result is packaged into a render dictionary.
+
+    Args:
+        pcd_frame: Open3D PointCloud to process
+        config: Configuration dictionary (must contain 'dbscan' section)
+        verbose: Print detailed pipeline output (default: True)
+
+    Returns:
+        dict: render_dict with cluster and noise visualisation data
+    """
+
+    # Stage 0: Radar-to-world coordinate transform
+    pcd_frame = radar_to_world(pcd_frame, config)
+    pcd_frame = _downsample_if_needed(pcd_frame, config)
+
+    if verbose:
+        print("\n" + "="*60)
+        print("STARTING PIPELINE EXECUTION (DBSCAN-Only Mode)")
+        print("="*60)
+
+    # Stage 3 only: DBSCAN clustering on the entire point cloud
+    cluster_list, noise_PC = detect_positive_hazards(pcd_frame, config, verbose=verbose)
+
+    # Stage 6: Render dictionary (no ground plane / no negative hazards)
+    render_dict = generate_dbscan_only_render_dict(
+        cluster_list, noise_PC, verbose=verbose)
+
+    if verbose:
+        print("\n" + "="*60)
+        print("PIPELINE EXECUTION COMPLETE (DBSCAN-Only)")
+        print("="*60)
+
+    return render_dict
+
 
 def process_frame(pcd_frame, config, parallel=True, verbose=True):
     """
@@ -28,20 +87,7 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True):
     # Converts radar-native axes to pipeline world frame (X=lateral, Y=forward, Z=up).
     # No-op when sensor.orientation is "standard" (test data / simulation).
     pcd_frame = radar_to_world(pcd_frame, config)
-
-    # Optional guard: if a stacked frame is too dense, downsample to control latency
-    stack_cfg = config.get('stack', {}) if isinstance(config, dict) else {}
-    max_points = stack_cfg.get('max_points', 0) or 0
-    if max_points:
-        point_count = len(np.asarray(pcd_frame.points))
-        if point_count > max_points:
-            voxel = (
-                stack_cfg.get('output_voxel_size')
-                or stack_cfg.get('prefilter_voxel_size')
-                or config.get('thresholds', {}).get('voxel_size', 0.05)
-            )
-            if voxel:
-                pcd_frame = pcd_frame.voxel_down_sample(voxel)
+    pcd_frame = _downsample_if_needed(pcd_frame, config)
     
     if verbose:
         print("\n" + "="*60)

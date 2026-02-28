@@ -143,6 +143,95 @@ def generate_render_dict(ground_PC, noise_PC, bounding_box_list, hazard_summary,
     return render_dict
 
 
+def generate_dbscan_only_render_dict(cluster_list, noise_PC, verbose=True):
+    """
+    Create a render dictionary from DBSCAN-only pipeline results.
+
+    In this mode there is no ground plane segmentation and no negative hazard
+    detection.  All original points have been partitioned by DBSCAN into
+    clusters (potential objects) and noise (unclustered points).
+
+    Each cluster gets a red axis-aligned bounding box identical to the rock
+    hazard boxes produced by the full pipeline.  All points (cluster and
+    noise) are rendered in grey.
+
+    Args:
+        cluster_list: List of Open3D PointClouds (one per DBSCAN cluster).
+        noise_PC: Open3D PointCloud of noise points (DBSCAN label -1).
+        verbose: Print a short status line (default: True).
+
+    Returns:
+        dict: render_dict compatible with the streaming GUI.
+    """
+    # Collect all cluster points (rendered alongside noise in grey)
+    all_point_arrays = []
+    if len(noise_PC.points) > 0:
+        all_point_arrays.append(np.asarray(noise_PC.points))
+
+    # Build bounding boxes for each cluster (red, same format as rock hazards)
+    bounding_box_list = []
+    for idx, cluster_pc in enumerate(cluster_list):
+        pts = np.asarray(cluster_pc.points)
+        if len(pts) == 0:
+            continue
+        all_point_arrays.append(pts)
+
+        bbox = cluster_pc.get_axis_aligned_bounding_box()
+        min_bound = np.asarray(bbox.get_min_bound())
+        max_bound = np.asarray(bbox.get_max_bound())
+        center = np.asarray(bbox.get_center())
+        extent = bbox.get_extent()
+
+        bounding_box_list.append({
+            'type': 'rock',
+            'min_bound': min_bound.tolist(),
+            'max_bound': max_bound.tolist(),
+            'center': center.tolist(),
+            'extent': extent.tolist(),
+            'volume': float(np.prod(extent)),
+            'color': [1.0, 0.0, 0.0],  # RGB red
+        })
+
+    if all_point_arrays:
+        all_points = np.vstack(all_point_arrays)
+    else:
+        all_points = np.empty((0, 3))
+    all_colors = np.tile([0.5, 0.5, 0.5], (len(all_points), 1))  # Grey
+
+    render_dict = {
+        'ground_points': all_points,
+        'ground_colors': all_colors,
+        'noise_points': np.empty((0, 3)),
+        'noise_colors': np.empty((0, 3)),
+        'bounding_boxes': bounding_box_list,
+        'hazard_summary': {
+            'total_hazards': len(bounding_box_list),
+            'slope_hazard': False,
+            'slope_angle_deg': 0.0,
+            'crater_detected': False,
+            'num_crater_hazards': 0,
+            'num_rock_hazards': len(bounding_box_list),
+        },
+        'plane_equation': {
+            'coefficients': [0.0, 0.0, 1.0, 0.0],
+            'normal': [0.0, 0.0, 1.0],
+        },
+        'reliability_warning': False,
+    }
+
+    if verbose:
+        print(f"\n  === RENDER DICTIONARY ASSEMBLED (DBSCAN-Only) ===")
+        print(f"  Clusters: {len(cluster_list)} ({len(bounding_box_list)} with bounding boxes)")
+        print(f"  Total points: {len(all_points)}")
+        for bb in bounding_box_list:
+            c = bb['center']
+            e = bb['extent']
+            print(f"    BBox at ({c[0]:.2f}, {c[1]:.2f}, {c[2]:.2f})  "
+                  f"{e[0]:.2f}m x {e[1]:.2f}m x {e[2]:.2f}m")
+
+    return render_dict
+
+
 def generate_passthrough_render_dict(pcd_frame, verbose=True):
     """
     Create a render dictionary directly from a raw Open3D PointCloud,
