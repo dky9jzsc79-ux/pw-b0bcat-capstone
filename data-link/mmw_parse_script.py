@@ -369,14 +369,14 @@ def main(cli_port='/dev/ttyACM0', data_port='/dev/ttyACM1'):
 
 
 if __name__ == "__main__":
-    import argparse as _ap
-    _parser = _ap.ArgumentParser(
+    import argparse
+    parser = argparse.ArgumentParser(
         description='IWR6843 mmW Demo Parser with PyQt visualization'
     )
-    _parser.add_argument('--cli-port', type=str, default='/dev/ttyACM0',
+    parser.add_argument('--cli-port', type=str, default='/dev/ttyACM0',
                          help='CLI serial port (default: /dev/ttyACM0 for Raspberry Pi, e.g. COM6 on Windows)')
-    _parser.add_argument('--data-port', type=str, default='/dev/ttyACM1',
+    parser.add_argument('--data-port', type=str, default='/dev/ttyACM1',
                          help='Data serial port (default: /dev/ttyACM1 for Raspberry Pi, e.g. COM5 on Windows)')
-    _args = _parser.parse_args()
-    main(cli_port=_args.cli_port, data_port=_args.data_port)
+    args = parser.parse_args()
+    main(cli_port=args.cli_port, data_port=args.data_port)
 
