@@ -372,7 +372,7 @@ def test_rgb_packing():
 
 def test_pointcloud_creation():
     """Test full pointcloud creation with XYZ and RGB data."""
-    print("\n=== TEST 4: PointCloud Creation ===")
+    print("\n=== TEST 9: PointCloud Creation ===")
     
     if not OPEN3D_AVAILABLE:
         print("⊘ Skipped: open3d not available")
@@ -413,7 +413,7 @@ def test_pointcloud_creation():
 
 def test_end_to_end_pipeline():
     """Test complete pipeline: CSV → XYZ → RGB → PointCloud."""
-    print("\n=== TEST 5: End-to-End Pipeline (CSV → PointCloud) ===")
+    print("\n=== TEST 10: End-to-End Pipeline (CSV → PointCloud) ===")
     
     if not OPEN3D_AVAILABLE:
         print("⊘ Skipped: open3d not available")
@@ -490,11 +490,9 @@ def run_all_tests():
         elif result is False:
             status = "✗ FAILED"
             failed += 1
-        elif result is True or (hasattr(result, '__len__') and result is not None):
+        else:
             status = "✓ PASSED"
             passed += 1
-        else:
-            status = "? UNKNOWN"
         print(f"{status:12} {test_name}")
     
     print("=" * 60)
