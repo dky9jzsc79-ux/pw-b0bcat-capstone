@@ -33,8 +33,6 @@
 # import the required Python packages
 import struct
 import math
-import binascii
-import codecs
 import numpy as np
 
 # definations for parser pass/fail
@@ -174,8 +172,8 @@ def parser_one_mmw_demo_output_packet(data, readNumBytes,debug=False):
     detectedRange_array = []
     detectedAzimuth_array = []
     detectedElevAngle_array = []
-    # detectedSNR_array = []
-    # detectedNoise_array = []
+    detectedSNR_array = []
+    detectedNoise_array = []
 
     result = TC_PASS
 
@@ -200,110 +198,112 @@ def parser_one_mmw_demo_output_packet(data, readNumBytes,debug=False):
         elif subFrameNumber > 3:
             result = TC_FAIL
             print("************ Frame Fail, subFrameNumber = %d *****************" % (subFrameNumber))
-        else: 
-            # process the 1st TLV
+        else:
+            packetEnd = headerStartIndex + totalPacketNumBytes
             tlvStart = headerStartIndex + headerNumBytes
-                                                    
-            tlvType    = getUint32(data[tlvStart+0:tlvStart+4:1])
-            tlvLen     = getUint32(data[tlvStart+4:tlvStart+8:1])       
-            offset = 8
-            if(debug):        
-                print("The 1st TLV") 
-                print("    type %d" % (tlvType))
-                print("    len %d bytes" % (tlvLen))
-                                                    
-            # the 1st TLV must be type 1
-            if tlvType == 1 and tlvLen < totalPacketNumBytes:#MMWDEMO_UART_MSG_DETECTED_POINTS
-                         
-                # TLV type 1 contains x, y, z, v values of all detect objects. 
-                # each x, y, z, v are 32-bit float in IEEE 754 single-precision binary floating-point format, so every 16 bytes represent x, y, z, v values of one detect objects.    
-                
-                # for each detect objects, extract/convert float x, y, z, v values and calculate range profile and azimuth                           
-                for obj in range(numDetObj):
-                    # convert byte0 to byte3 to float x value
-                    x = struct.unpack('<f', codecs.decode(binascii.hexlify(data[tlvStart + offset:tlvStart + offset+4:1]),'hex'))[0]
 
-                    # convert byte4 to byte7 to float y value
-                    y = struct.unpack('<f', codecs.decode(binascii.hexlify(data[tlvStart + offset+4:tlvStart + offset+8:1]),'hex'))[0]
+            for tlvIndex in range(numTlv):
+                if tlvStart + 8 > packetEnd:
+                    result = TC_FAIL
+                    print("********** Frame Fail, TLV header exceeds packet bounds **********")
+                    break
 
-                    # convert byte8 to byte11 to float z value
-                    z = struct.unpack('<f', codecs.decode(binascii.hexlify(data[tlvStart + offset+8:tlvStart + offset+12:1]),'hex'))[0]
+                tlvType = getUint32(data[tlvStart + 0:tlvStart + 4:1])
+                tlvLen = getUint32(data[tlvStart + 4:tlvStart + 8:1])
+                payloadStart = tlvStart + 8
+                payloadLen = tlvLen - 8
 
-                    # convert byte12 to byte15 to float v value
-                    v = struct.unpack('<f', codecs.decode(binascii.hexlify(data[tlvStart + offset+12:tlvStart + offset+16:1]),'hex'))[0]
+                if tlvLen < 8 or tlvStart + tlvLen > packetEnd:
+                    result = TC_FAIL
+                    print("********** Frame Fail, invalid TLV length **********")
+                    break
 
-                    # calculate range profile from x, y, z
-                    compDetectedRange = math.sqrt((x * x)+(y * y)+(z * z))
+                if(debug):
+                    print("The %d TLV" % (tlvIndex + 1))
+                    print("    type %d" % (tlvType))
+                    print("    len %d bytes" % (tlvLen))
 
-                    # calculate azimuth from x, y           
-                    if y == 0:
-                        if x >= 0:
-                            detectedAzimuth = 90
+                # TLV type 1: Detected points (x, y, z, v), 16 bytes per object
+                if tlvType == 1:
+                    expectedPayloadLen = numDetObj * 16
+                    if payloadLen < expectedPayloadLen:
+                        result = TC_FAIL
+                        print("********** Frame Fail, TLV type 1 payload too short **********")
+                        break
+
+                    for obj in range(numDetObj):
+                        objOffset = payloadStart + (obj * 16)
+
+                        x = struct.unpack('<f', bytes(data[objOffset + 0:objOffset + 4]))[0]
+                        y = struct.unpack('<f', bytes(data[objOffset + 4:objOffset + 8]))[0]
+                        z = struct.unpack('<f', bytes(data[objOffset + 8:objOffset + 12]))[0]
+                        v = struct.unpack('<f', bytes(data[objOffset + 12:objOffset + 16]))[0]
+
+                        # calculate range profile from x, y, z
+                        compDetectedRange = math.sqrt((x * x)+(y * y)+(z * z))
+
+                        # calculate azimuth from x, y
+                        if y == 0:
+                            if x >= 0:
+                                detectedAzimuth = 90
+                            else:
+                                detectedAzimuth = -90
                         else:
-                            detectedAzimuth = -90 
-                    else:
-                        detectedAzimuth = math.atan(x/y) * 180 / PI
+                            detectedAzimuth = math.atan(x/y) * 180 / PI
 
-                    # calculate elevation angle from x, y, z
-                    if x == 0 and y == 0:
-                        if z >= 0:
-                            detectedElevAngle = 90
-                        else: 
-                            detectedElevAngle = -90
-                    else:
-                        detectedElevAngle = math.atan(z/math.sqrt((x * x)+(y * y))) * 180 / PI
-                            
-                    detectedX_array.append(x)
-                    detectedY_array.append(y)
-                    detectedZ_array.append(z)
-                    detectedV_array.append(v)
-                    detectedRange_array.append(compDetectedRange)
-                    detectedAzimuth_array.append(detectedAzimuth)
-                    detectedElevAngle_array.append(detectedElevAngle)
-                                                                
-                    offset = offset + 16
-                # end of for obj in range(numDetObj) for 1st TLV
-            # Process the 2nd TLV (TLV type 7 - SNR/Noise) - DEPRECATED: cfg no longer produces this
-            # tlvStart = tlvStart + 8 + tlvLen
-            # 
-            # tlvType    = getUint32(data[tlvStart+0:tlvStart+4:1])
-            # tlvLen     = getUint32(data[tlvStart+4:tlvStart+8:1])      
-            # offset = 8
-            #
-            # if(debug):        
-            #     print("The 2nd TLV") 
-            #     print("    type %d" % (tlvType))
-            #     print("    len %d bytes" % (tlvLen))
-            # 
-            # if tlvType == 7: 
-            #     
-            #     # TLV type 7 contains snr and noise of all detect objects.
-            #     # each snr and noise are 16-bit integer represented by 2 bytes, so every 4 bytes represent snr and noise of one detect objects.    
-            # 
-            #     # for each detect objects, extract snr and noise                                            
-            #     for obj in range(numDetObj):
-            #         # byte0 and byte1 represent snr. convert 2 bytes to 16-bit integer
-            #         snr   = getUint16(data[tlvStart + offset + 0:tlvStart + offset + 2:1])
-            #         # byte2 and byte3 represent noise. convert 2 bytes to 16-bit integer 
-            #         noise = getUint16(data[tlvStart + offset + 2:tlvStart + offset + 4:1])
-            #
-            #         detectedSNR_array.append(snr)
-            #         detectedNoise_array.append(noise)
-            #                                                                 
-            #         offset = offset + 4
-            # else:
-            #     for obj in range(numDetObj):
-            #         detectedSNR_array.append(0)
-            #         detectedNoise_array.append(0)
-            # # end of if tlvType == 7
-            if(debug):           
-                # print("                  x(m)         y(m)         z(m)        v(m/s)    Com0range(m)  azimuth(deg)  elevAngle(deg)  snr(0.1dB)    noise(0.1dB)")
-                print("                  x(m)         y(m)         z(m)        v(m/s)    Com0range(m)  azimuth(deg)  elevAngle(deg)")
+                        # calculate elevation angle from x, y, z
+                        if x == 0 and y == 0:
+                            if z >= 0:
+                                detectedElevAngle = 90
+                            else:
+                                detectedElevAngle = -90
+                        else:
+                            detectedElevAngle = math.atan(z/math.sqrt((x * x)+(y * y))) * 180 / PI
+
+                        detectedX_array.append(x)
+                        detectedY_array.append(y)
+                        detectedZ_array.append(z)
+                        detectedV_array.append(v)
+                        detectedRange_array.append(compDetectedRange)
+                        detectedAzimuth_array.append(detectedAzimuth)
+                        detectedElevAngle_array.append(detectedElevAngle)
+
+                # TLV type 7: SNR and noise, 4 bytes per object (uint16 + uint16)
+                elif tlvType == 7:
+                    expectedPayloadLen = numDetObj * 4
+                    if payloadLen < expectedPayloadLen:
+                        result = TC_FAIL
+                        print("********** Frame Fail, TLV type 7 payload too short **********")
+                        break
+
+                    for obj in range(numDetObj):
+                        objOffset = payloadStart + (obj * 4)
+                        snr = getUint16(data[objOffset + 0:objOffset + 2:1])
+                        noise = getUint16(data[objOffset + 2:objOffset + 4:1])
+
+                        detectedSNR_array.append(snr)
+                        detectedNoise_array.append(noise)
+
+                tlvStart = tlvStart + tlvLen
+
+            if result == TC_PASS:
+                if len(detectedX_array) != numDetObj:
+                    result = TC_FAIL
+                    print("********** Frame Fail, TLV type 1 data missing/incomplete **********")
+
+                if len(detectedSNR_array) == 0:
+                    detectedSNR_array = [0] * numDetObj
+                    detectedNoise_array = [0] * numDetObj
+                elif len(detectedSNR_array) != numDetObj:
+                    result = TC_FAIL
+                    print("********** Frame Fail, TLV type 7 data incomplete **********")
+
+            if(debug) and result == TC_PASS:
+                print("                  x(m)         y(m)         z(m)        v(m/s)    Com0range(m)  azimuth(deg)  elevAngle(deg)  snr(0.1dB)    noise(0.1dB)")
                 for obj in range(numDetObj):
-                    # print("    obj%3d: %12f %12f %12f %12f %12f %12f %12d %12d %12d" % (obj, detectedX_array[obj], detectedY_array[obj], detectedZ_array[obj], detectedV_array[obj], detectedRange_array[obj], detectedAzimuth_array[obj], detectedElevAngle_array[obj], detectedSNR_array[obj], detectedNoise_array[obj]))
-                    print("    obj%3d: %12f %12f %12f %12f %12f %12f %12f" % (obj, detectedX_array[obj], detectedY_array[obj], detectedZ_array[obj], detectedV_array[obj], detectedRange_array[obj], detectedAzimuth_array[obj], detectedElevAngle_array[obj]))
-                
-    return (result, headerStartIndex, totalPacketNumBytes, numDetObj, numTlv, subFrameNumber, detectedX_array, detectedY_array, detectedZ_array, detectedV_array, detectedRange_array, detectedAzimuth_array, detectedElevAngle_array)
+                    print("    obj%3d: %12f %12f %12f %12f %12f %12f %12f %12d %12d" % (obj, detectedX_array[obj], detectedY_array[obj], detectedZ_array[obj], detectedV_array[obj], detectedRange_array[obj], detectedAzimuth_array[obj], detectedElevAngle_array[obj], detectedSNR_array[obj], detectedNoise_array[obj]))
+
+    return (result, headerStartIndex, totalPacketNumBytes, numDetObj, numTlv, subFrameNumber, detectedX_array, detectedY_array, detectedZ_array, detectedV_array, detectedRange_array, detectedAzimuth_array, detectedElevAngle_array, detectedSNR_array, detectedNoise_array)
 
 
 
