@@ -267,7 +267,8 @@ def readAndParseData14xx(Dataport, configParameters):
                                             detectedNoise_array[obj]])
             """
             detObj = {"numObj": numDetObj, "range": detectedRange_array, \
-                        "x": detectedX_array, "y": detectedY_array, "z": detectedZ_array}
+                        "x": detectedX_array, "y": detectedY_array, "z": detectedZ_array, \
+                        "v": detectedV_array, "snr": detectedSNR_array, "noise": detectedNoise_array}
             dataOK = 1 
         else: 
             # error in parsing; exit the loop

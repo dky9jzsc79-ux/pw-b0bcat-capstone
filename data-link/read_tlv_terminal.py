@@ -143,7 +143,7 @@ def initCsvLogging(output_dir=None):
     csv_writer = csv.writer(csv_file)
 
     # Write header row
-    headers = ['Timestamp', 'Frame', 'ObjIdx', 'X(m)', 'Y(m)', 'Z(m)', 'V(m/s)',
+    headers = ['Timestamp', 'Frame', 'ObjIdx', 'X(m)', 'Y(m)', 'Z(m)', 'V(m/s)', 
                'Range(m)', 'Azimuth(deg)', 'Elevation(deg)', 'SNR', 'Noise']
     csv_writer.writerow(headers)
 
@@ -152,7 +152,9 @@ def initCsvLogging(output_dir=None):
 
 def logToCsv(frameNum, numDetObj, detectedX_array, detectedY_array, detectedZ_array,
              detectedV_array, detectedRange_array, detectedAzimuth_array,
-             detectedElevation_array, detectedSNR_array, detectedNoise_array):
+             detectedElevation_array
+             # , detectedSNR_array, detectedNoise_array  # Deprecated: TLV type 7 no longer produced
+             ):
     """Log detected objects to CSV file."""
     if csv_writer is None:
         return
@@ -170,9 +172,9 @@ def logToCsv(frameNum, numDetObj, detectedX_array, detectedY_array, detectedZ_ar
             round(detectedV_array[i], 3),
             round(detectedRange_array[i], 3),
             round(detectedAzimuth_array[i], 2),
-            round(detectedElevation_array[i], 2),
-            int(detectedSNR_array[i]),
-            int(detectedNoise_array[i])
+            round(detectedElevation_array[i], 2)
+            # , int(detectedSNR_array[i])  # Deprecated: TLV type 7 no longer produced
+            # , int(detectedNoise_array[i])  # Deprecated: TLV type 7 no longer produced
         ]
         csv_writer.writerow(row)
 
@@ -182,14 +184,34 @@ def to_xyz_array(x, y, z):
         return np.empty((0, 3), dtype=np.float32)
     return np.column_stack((x, y, z)).astype(np.float32, copy=False)
 
-def xyz_to_pointcloud(xyz: np.ndarray):
-    """Convert (N,3) array to Open3D PointCloud."""
+def pack_velocity_snr_as_rgb(velocity, snr, num_points):
+    """Pack metadata into RGB channels as float64 values: R=velocity, B=snr."""
+    rgb = np.zeros((num_points, 3), dtype=np.float64)
+    if num_points == 0:
+        return rgb
+
+    velocity_arr = np.asarray(velocity if velocity is not None else [], dtype=np.float64).reshape(-1)
+    snr_arr = np.asarray(snr if snr is not None else [], dtype=np.float64).reshape(-1)
+
+    vel_count = min(num_points, velocity_arr.size)
+    snr_count = min(num_points, snr_arr.size)
+    if vel_count:
+        rgb[:vel_count, 0] = velocity_arr[:vel_count]
+    if snr_count:
+        rgb[:snr_count, 2] = snr_arr[:snr_count]
+
+    return rgb
+
+def xyz_to_pointcloud(xyz: np.ndarray, velocity=None, snr=None):
+    """Convert XYZ to Open3D PointCloud and encode metadata in RGB channels."""
     if not OPEN3D_AVAILABLE:
         raise RuntimeError("open3d not installed. Run: pip install open3d")
     pcd = o3d.geometry.PointCloud()
+    num_points = xyz.shape[0] if xyz.ndim == 2 else 0
     if xyz.size:
         # Open3D expects float64
         pcd.points = o3d.utility.Vector3dVector(xyz.astype(np.float64, copy=False))
+    pcd.colors = o3d.utility.Vector3dVector(pack_velocity_snr_as_rgb(velocity, snr, num_points))
     return pcd
 
 class UartFrameProducer:
@@ -240,7 +262,7 @@ class UartFrameProducer:
 
                 dataOK, detObj = readAndParseData(Dataport, configParameters)
                 if dataOK:
-                    pcd = xyz_to_pointcloud(detObj["xyz"])
+                    pcd = xyz_to_pointcloud(detObj["xyz"], detObj.get("v"), detObj.get("snr"))
                     try:
                         data_queue.put(pcd, timeout=0.01)
                         frames_produced += 1
@@ -437,17 +459,22 @@ def readAndParseData(Dataport, configParameters):
                     print("\n" + "="*80)
                     print(f"Frame: numDetObj = {numDetObj}, numTlv = {numTlv}, subFrame = {subFrameNumber}")
                     print("-"*80)
-                    print(f"{'Obj':<5} {'X(m)':<10} {'Y(m)':<10} {'Z(m)':<10} {'V(m/s)':<10} {'Range(m)':<10} {'Azimuth(°)':<12} {'Elev(°)':<10} {'SNR':<8} {'Noise':<8}")
+                    print(f"{'Obj':<5} {'X(m)':<10} {'Y(m)':<10} {'Z(m)':<10} {'V(m/s)':<10} {'Range(m)':<10} {'Azimuth(°)':<12} {'Elev(°)':<10}" 
+                          # + f" {'SNR':<8} {'Noise':<8}"  # Deprecated: TLV type 7 no longer produced
+                          )
                     print("-"*80)
                     
                     for i in range(numDetObj):
-                        print(f"{i:<5} {detectedX_array[i]:<10.3f} {detectedY_array[i]:<10.3f} {detectedZ_array[i]:<10.3f} {detectedV_array[i]:<10.3f} {detectedRange_array[i]:<10.3f} {detectedAzimuth_array[i]:<12.2f} {detectedElevation_array[i]:<10.2f} {detectedSNR_array[i]:<8} {detectedNoise_array[i]:<8}")
+                        print(f"{i:<5} {detectedX_array[i]:<10.3f} {detectedY_array[i]:<10.3f} {detectedZ_array[i]:<10.3f} {detectedV_array[i]:<10.3f} {detectedRange_array[i]:<10.3f} {detectedAzimuth_array[i]:<12.2f} {detectedElevation_array[i]:<10.2f}"
+                              # + f" {detectedSNR_array[i]:<8} {detectedNoise_array[i]:<8}"  # Deprecated: TLV type 7 no longer produced
+                              )
                     
                     # Log to CSV if enabled
                     logToCsv(subFrameNumber, numDetObj, detectedX_array, detectedY_array,
                              detectedZ_array, detectedV_array, detectedRange_array,
-                             detectedAzimuth_array, detectedElevation_array,
-                             detectedSNR_array, detectedNoise_array)
+                             detectedAzimuth_array, detectedElevation_array
+                             # , detectedSNR_array, detectedNoise_array  # Deprecated: TLV type 7 no longer produced
+                             )
                 else:
                     print("Error parsing frame")
 
@@ -492,7 +519,7 @@ def main(configFileName, enable_logging=False, auto_commit=False, data_queue=Non
 
             if dataOK and data_queue is not None:
                 try:
-                    pcd = xyz_to_pointcloud(detObj["xyz"])
+                    pcd = xyz_to_pointcloud(detObj["xyz"], detObj.get("v"), detObj.get("snr"))
                     try:
                         data_queue.put(pcd, timeout=0.01)
                     except Full:
