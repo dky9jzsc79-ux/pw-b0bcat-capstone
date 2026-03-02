@@ -75,19 +75,14 @@ word = [1, 2**8, 2**16, 2**24]
 
 # Function to configure the serial ports and send the data from
 # the configuration file to the radar
-def serialConfig(configFileName):
+def serialConfig(configFileName, cli_port='/dev/ttyACM0', data_port='/dev/ttyACM1'):
     
     global CLIport
     global Dataport
     # Open the serial ports for the configuration and the data ports
     
-    # Raspberry pi
-    #CLIport = serial.Serial('/dev/ttyACM0', 115200)
-    #Dataport = serial.Serial('/dev/ttyACM1', 921600)
-    
-    # Windows
-    CLIport = serial.Serial('COM6', 115200)
-    Dataport = serial.Serial('COM5', 921600)
+    CLIport = serial.Serial(cli_port, 115200)
+    Dataport = serial.Serial(data_port, 921600)
 
     # Read the configuration file and send it to the board
     config = [line.rstrip('\r\n') for line in open(configFileName)]
@@ -349,9 +344,10 @@ class MyWidget(pg.GraphicsWindow):
         self.setData(x, y)
 
 
-def main():        
+def main(cli_port='/dev/ttyACM0', data_port='/dev/ttyACM1'):        
     # Configurate the serial port
-    CLIport, Dataport = serialConfig(configFileName)
+    CLIport, Dataport = serialConfig(configFileName, cli_port=cli_port,
+                                     data_port=data_port)
 
     # Get the configuration parameters from the configuration file
     global configParameters 
@@ -373,5 +369,14 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser(
+        description='IWR6843 mmW Demo Parser with PyQt visualization'
+    )
+    parser.add_argument('--cli-port', type=str, default='/dev/ttyACM0',
+                         help='CLI serial port (default: /dev/ttyACM0 for Raspberry Pi, e.g. COM6 on Windows)')
+    parser.add_argument('--data-port', type=str, default='/dev/ttyACM1',
+                         help='Data serial port (default: /dev/ttyACM1 for Raspberry Pi, e.g. COM5 on Windows)')
+    args = parser.parse_args()
+    main(cli_port=args.cli_port, data_port=args.data_port)
 

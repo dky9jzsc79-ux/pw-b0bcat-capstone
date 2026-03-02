@@ -101,13 +101,17 @@ def serialConfig(configFileName, cli_port='/dev/ttyACM0', data_port='/dev/ttyACM
         
     return CLIport, Dataport
 
-def stopSensor():
+def stopSensor(cli_port='/dev/ttyACM0'):
     """Stop the sensor without starting a read loop.
     
+    Args:
+        cli_port: CLI serial port (default: /dev/ttyACM0 for Raspberry Pi).
+
     Usage: python read_tlv_terminal.py --stop
+           python read_tlv_terminal.py --stop --cli-port COM6
     """
     try:
-        CLIport = serial.Serial('/dev/ttyUSB0', 115200)
+        CLIport = serial.Serial(cli_port, 115200)
         CLIport.write(('sensorStop\n').encode())
         time.sleep(0.1)
         CLIport.close()
@@ -459,14 +463,15 @@ def readAndParseData(Dataport, configParameters):
     return dataOK, detObj
 
 def main(configFileName, enable_logging=False, auto_commit=False, data_queue=None,
-         csv_dir=None):
+         csv_dir=None, cli_port='/dev/ttyACM0', data_port='/dev/ttyACM1'):
     # Initialize CSV logging if requested
     if enable_logging:
         if not initCsvLogging(output_dir=csv_dir):
             return
     
     # Configure the serial port
-    CLIport, Dataport = serialConfig(configFileName)
+    CLIport, Dataport = serialConfig(configFileName, cli_port=cli_port,
+                                     data_port=data_port)
 
     # Get the configuration parameters from the configuration file
     configParameters = parseConfigFile(configFileName)
@@ -526,15 +531,20 @@ if __name__ == "__main__":
                         help='Auto-commit the CSV log file to git when stopping (requires --log)')
     parser.add_argument('--stream', action='store_true',
                         help='Raw byte stream with NO parsing (continuous hex output)')
+    parser.add_argument('--cli-port', type=str, default='/dev/ttyACM0',
+                        help='CLI serial port (default: /dev/ttyACM0 for Raspberry Pi, e.g. COM6 on Windows)')
+    parser.add_argument('--data-port', type=str, default='/dev/ttyACM1',
+                        help='Data serial port (default: /dev/ttyACM1 for Raspberry Pi, e.g. COM5 on Windows)')
     
     args = parser.parse_args()
     configFileName = args.config
     
     if args.stop:
-        stopSensor()
+        stopSensor(cli_port=args.cli_port)
     elif args.stream:
         # Raw stream mode - no TLV parsing, just dump bytes
-        CLIport, Dataport = serialConfig(configFileName)
+        CLIport, Dataport = serialConfig(configFileName, cli_port=args.cli_port,
+                                         data_port=args.data_port)
         try:
             streamRawBytes(Dataport)
         except KeyboardInterrupt:
@@ -546,4 +556,5 @@ if __name__ == "__main__":
             print("Sensor stopped and ports closed.")
     else:
         main(configFileName, enable_logging=args.log, auto_commit=args.commit,
-             csv_dir=args.csv_dir)
+             csv_dir=args.csv_dir, cli_port=args.cli_port,
+             data_port=args.data_port)
