@@ -552,6 +552,15 @@ class StreamingIntegratedGUI:
         for edge in edges:
             points = [corners[edge[0]], corners[edge[1]]]
             ax.plot3D(*zip(*points), color=color, linewidth=2, alpha=0.8)
+
+        # Draw label with track_id if available
+        track_id = bbox.get('track_id')
+        bbox_type = bbox.get('type', '')
+        label = f"{bbox_type.upper()} #{track_id}" if track_id is not None else bbox_type.upper()
+        if label:
+            center = [(min_bound[i] + max_bound[i]) / 2 for i in range(3)]
+            ax.text(center[0], center[1], center[2], label,
+                    color=color, fontsize=8, fontweight='bold', ha='center')
     
     def _set_axes_static(self, ax):
         """Set fixed axes limits from sensor/visualization config.

@@ -190,6 +190,7 @@ def generate_dbscan_only_render_dict(cluster_list, noise_PC, verbose=True):
             'extent': extent.tolist(),
             'volume': float(np.prod(extent)),
             'color': [1.0, 0.0, 0.0],  # RGB red
+            'track_id': None,
         })
 
     if all_point_arrays:

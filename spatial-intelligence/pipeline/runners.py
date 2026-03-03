@@ -9,6 +9,7 @@ from pipeline.coordinate_transform import radar_to_world
 from pipeline.manager import process_frame, process_frame_dbscan_only
 from pipeline.rendering import generate_passthrough_render_dict
 from pipeline.frame_stacker import FrameStacker, WINDOW_SIZE
+from pipeline.hazard_tracker import HazardTracker
 
 def run_continuous_mode_with_gui(
     pcd_path,
@@ -63,6 +64,7 @@ def run_continuous_mode_with_gui(
     config = load_config()
     stack_enabled = config.get("stack", {}).get("enabled", False)
     stacker = FrameStacker()
+    tracker = HazardTracker(config)
 
     # Process first frame for initial display
     print("\nProcessing initial frame for GUI...")
@@ -77,6 +79,9 @@ def run_continuous_mode_with_gui(
         initial_render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=False)
     else:
         initial_render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
+    # Apply temporal tracking to initial frame bboxes
+    if 'bounding_boxes' in initial_render_dict:
+        initial_render_dict['bounding_boxes'] = tracker.update(initial_render_dict['bounding_boxes'])
     render_queue.put(initial_render_dict)
     
     # Start producer thread with pause_event
@@ -135,6 +140,10 @@ def run_continuous_mode_with_gui(
                         else:
                             render_dict = process_frame(pcd_frame, local_config, parallel=parallel, verbose=False)
                         
+                        # Apply temporal tracking to bboxes
+                        if 'bounding_boxes' in render_dict:
+                            render_dict['bounding_boxes'] = tracker.update(render_dict['bounding_boxes'])
+
                         # Push to render queue (non-blocking)
                         try:
                             render_queue.put(render_dict, block=False)
@@ -243,6 +252,7 @@ def run_continuous_mode(
     config = load_config()
     stack_enabled = config.get("stack", {}).get("enabled", False)
     stacker = FrameStacker()
+    tracker = HazardTracker(config)
     last_config_reload = time.time()
     
     # Start producer thread
@@ -304,6 +314,10 @@ def run_continuous_mode(
                         render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
                     frame_duration = time.time() - frame_start
                     
+                    # Apply temporal tracking to bboxes
+                    if 'bounding_boxes' in render_dict:
+                        render_dict['bounding_boxes'] = tracker.update(render_dict['bounding_boxes'])
+
                     # Push result to render queue (non-blocking - discard if full)
                     try:
                         render_queue.put(render_dict, block=False)
