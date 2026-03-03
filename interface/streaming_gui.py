@@ -347,6 +347,50 @@ class StreamingIntegratedGUI:
             font=('Arial', 10)
         )
         self.min_points_value_label.pack(anchor=tk.W)
+
+        # ---- Tracking: IoU Threshold ----
+        ttk.Label(param_group, text="Tracking IoU Threshold", font=('Arial', 9, 'bold')).pack(
+            anchor=tk.W, pady=(10, 2)
+        )
+
+        initial_iou = self.config.get("tracking", {}).get("iou_threshold", 0.3)
+        self.var_iou = tk.DoubleVar(value=initial_iou)
+
+        iou_scale = ttk.Scale(
+            param_group, from_=0.0, to=1.0, orient="horizontal",
+            variable=self.var_iou, command=self._on_parameter_change,
+            style='Thick.Horizontal.TScale', length=300
+        )
+        iou_scale.pack(fill=tk.X, pady=(0, 5))
+
+        self.iou_value_label = ttk.Label(
+            param_group,
+            text=f"{self.var_iou.get():.2f}",
+            font=('Arial', 10)
+        )
+        self.iou_value_label.pack(anchor=tk.W)
+
+        # ---- Tracking: EMA Alpha ----
+        ttk.Label(param_group, text="Tracking EMA Alpha", font=('Arial', 9, 'bold')).pack(
+            anchor=tk.W, pady=(10, 2)
+        )
+
+        initial_alpha = self.config.get("tracking", {}).get("ema_alpha", 0.6)
+        self.var_alpha = tk.DoubleVar(value=initial_alpha)
+
+        alpha_scale = ttk.Scale(
+            param_group, from_=0.0, to=1.0, orient="horizontal",
+            variable=self.var_alpha, command=self._on_parameter_change,
+            style='Thick.Horizontal.TScale', length=300
+        )
+        alpha_scale.pack(fill=tk.X, pady=(0, 5))
+
+        self.alpha_value_label = ttk.Label(
+            param_group,
+            text=f"{self.var_alpha.get():.2f}",
+            font=('Arial', 10)
+        )
+        self.alpha_value_label.pack(anchor=tk.W)
     
     def _on_parameter_change(self, *_):
         """Handle parameter slider changes - write to config file."""
@@ -354,6 +398,8 @@ class StreamingIntegratedGUI:
         ransac_cm = float(self.var_ransac.get())
         eps_m = float(self.var_eps.get())
         min_pts = int(self.var_minpts.get())
+        iou_thresh = float(self.var_iou.get())
+        ema_alpha = float(self.var_alpha.get())
         
         # Update interface section (UI state)
         if "interface" not in self.config:
@@ -369,11 +415,19 @@ class StreamingIntegratedGUI:
         self.config["ransac"]["distance_threshold"] = ransac_cm / 100.0  # Convert to meters
         self.config["dbscan"]["eps"] = eps_m
         self.config["dbscan"]["min_points"] = min_pts
+
+        # Update tracking section
+        if "tracking" not in self.config:
+            self.config["tracking"] = {}
+        self.config["tracking"]["iou_threshold"] = iou_thresh
+        self.config["tracking"]["ema_alpha"] = ema_alpha
         
         # Update display labels
         self.ransac_value_label.config(text=f"{ransac_cm:.1f} cm")
         self.eps_value_label.config(text=f"{eps_m:.2f} m")
         self.min_points_value_label.config(text=f"{min_pts} pts")
+        self.iou_value_label.config(text=f"{iou_thresh:.2f}")
+        self.alpha_value_label.config(text=f"{ema_alpha:.2f}")
         
         # Debounced write to disk
         write_config_debounced(self.root, self.config)

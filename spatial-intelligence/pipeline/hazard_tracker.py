@@ -122,6 +122,19 @@ class HazardTracker:
         self._next_id: int = 1
 
     # ------------------------------------------------------------------
+    def reload_config(self, config: dict) -> None:
+        """Hot-reload tracking parameters from an updated config dict.
+
+        Called by the runner when ``Parameters.json`` is re-read so that
+        slider changes in the GUI take effect on the next frame.
+        """
+        tracking_cfg = config.get('tracking', {})
+        self.iou_threshold = tracking_cfg.get('iou_threshold', self.iou_threshold)
+        self.ema_alpha = tracking_cfg.get('ema_alpha', self.ema_alpha)
+        self.max_coast_frames = int(tracking_cfg.get('max_coast_frames', self.max_coast_frames))
+        self.enabled = tracking_cfg.get('enabled', self.enabled)
+
+    # ------------------------------------------------------------------
     def update(self, current_bboxes: list[dict]) -> list[dict]:
         """Associate *current_bboxes* with existing tracks.
 

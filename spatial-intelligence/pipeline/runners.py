@@ -117,6 +117,7 @@ def run_continuous_mode_with_gui(
                         stack_enabled = local_config.get("stack", {}).get("enabled", False)
                         if not stack_enabled:
                             stacker.reset()
+                        tracker.reload_config(local_config)
                         last_config_reload = time.time()
                     
                     # Get frame
@@ -289,6 +290,7 @@ def run_continuous_mode(
                     stack_enabled = config.get("stack", {}).get("enabled", False)
                     if not stack_enabled:
                         stacker.reset()
+                    tracker.reload_config(config)
                     last_config_reload = time.time()
                 
                 # Get frame from queue (with timeout to allow config reload)
