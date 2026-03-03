@@ -129,10 +129,15 @@ class HazardTracker:
         slider changes in the GUI take effect on the next frame.
         """
         tracking_cfg = config.get('tracking', {})
+        old_iou, old_alpha = self.iou_threshold, self.ema_alpha
         self.iou_threshold = tracking_cfg.get('iou_threshold', self.iou_threshold)
         self.ema_alpha = tracking_cfg.get('ema_alpha', self.ema_alpha)
         self.max_coast_frames = int(tracking_cfg.get('max_coast_frames', self.max_coast_frames))
         self.enabled = tracking_cfg.get('enabled', self.enabled)
+        if self.iou_threshold != old_iou or self.ema_alpha != old_alpha:
+            print(f"[CONFIG APPLY] Tracker updated  "
+                  f"iou={old_iou}->{self.iou_threshold}  "
+                  f"alpha={old_alpha}->{self.ema_alpha}")
 
     # ------------------------------------------------------------------
     def update(self, current_bboxes: list[dict]) -> list[dict]:

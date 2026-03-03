@@ -40,7 +40,7 @@
   },
   "tracking": {
     "enabled": true,
-    "iou_threshold": 0.0,
+    "iou_threshold": 1.0,
     "ema_alpha": 1.0,
     "max_coast_frames": 2,
     "comment": "IoU matching threshold for track association; alpha=1.0 disables smoothing"
@@ -113,7 +113,7 @@
       "comment": "Initial camera viewing angle in degrees"
     }
   },
-  "updated_unix_s": 1772575438.107583,
+  "updated_unix_s": 1772575670.7437792,
   "interface": {
     "dbscan": {
       "epsilon_m": 0.5,

@@ -84,6 +84,13 @@ def flush_config_to_disk(model: dict):
     if "interface" not in model:
         model["interface"] = {}
     atomic_write_json(CONFIG_PATH, model)
+    # Trace: confirm write hit disk
+    tracking = model.get('tracking', {})
+    print(f"[CONFIG WRITE] Parameters.json flushed  "
+          f"iou={tracking.get('iou_threshold','?')}  "
+          f"alpha={tracking.get('ema_alpha','?')}  "
+          f"dbscan.eps={model.get('dbscan',{}).get('eps','?')}  "
+          f"t={model['updated_unix_s']:.2f}")
 
 
 class IntegratedGUI:
