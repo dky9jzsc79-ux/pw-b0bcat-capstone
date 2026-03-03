@@ -244,7 +244,7 @@ class IntegratedGUI:
         self.var_eps = tk.DoubleVar(value=initial_eps)
         
         eps_scale = ttk.Scale(
-            param_frame, from_=0.0001, to=0.05, orient="horizontal",
+            param_frame, from_=0.05, to=1.5, orient="horizontal",
             variable=self.var_eps, command=self._on_parameter_change,
             style='Thick.Horizontal.TScale', length=300
         )
