@@ -35,8 +35,15 @@
     "comment": "voxel=50cm for sparse 500pt/30m data (~9% coverage); depth_window=2m; min_hazard=20cm, slope=35deg per TDC-86; closing_kernel must be odd"
   },
   "stack": {
-    "enabled": true,
+    "enabled": false,
     "comment": "Enable temporal stacking: merges last 8 frames into a single PointCloud (max 4000 pts) before processing"
+  },
+  "tracking": {
+    "enabled": true,
+    "iou_threshold": 1.0,
+    "ema_alpha": 1.0,
+    "max_coast_frames": 2,
+    "comment": "IoU matching threshold for track association; alpha=1.0 disables smoothing"
   },
   "visualization": {
     "axes_limits": {
@@ -106,6 +113,12 @@
       "comment": "Initial camera viewing angle in degrees"
     }
   },
-  "updated_unix_s": 1771703977.837727,
-  "interface": {}
+  "updated_unix_s": 1772575670.7437792,
+  "interface": {
+    "dbscan": {
+      "epsilon_m": 0.5,
+      "min_points": 3
+    },
+    "ransac_distance_threshold_cm": 2.0
+  }
 }

@@ -138,7 +138,14 @@ def reload_config() -> dict:
         )
     
     with open(PARAMETERS_PATH, 'r') as f:
-        return _apply_sensor_defaults(_apply_stack_defaults(json.load(f)))
+        cfg = _apply_sensor_defaults(_apply_stack_defaults(json.load(f)))
+    tracking = cfg.get('tracking', {})
+    print(f"[CONFIG RELOAD] Parameters.json re-read  "
+          f"iou={tracking.get('iou_threshold','?')}  "
+          f"alpha={tracking.get('ema_alpha','?')}  "
+          f"dbscan.eps={cfg.get('dbscan',{}).get('eps','?')}  "
+          f"t={cfg.get('updated_unix_s',0):.2f}")
+    return cfg
 
 
 if __name__ == "__main__":

@@ -93,9 +93,11 @@ def create_visualization_figure(render_dict, config=None, figsize=(12, 10)):
         max_bound = np.array(bbox['max_bound'])
         color = bbox['color']
         bbox_type = bbox['type']
+        track_id = bbox.get('track_id')
+        label = f"{bbox_type} #{track_id}" if track_id is not None else bbox_type
         
         # Create wireframe bounding box
-        draw_bounding_box(ax, min_bound, max_bound, color, bbox_type, 
+        draw_bounding_box(ax, min_bound, max_bound, color, label, 
                          linewidth=line_widths['bbox_edges'],
                          fontsize=text_sizes.get('bbox_labels', 10))
     

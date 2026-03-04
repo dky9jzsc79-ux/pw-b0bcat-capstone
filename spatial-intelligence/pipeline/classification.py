@@ -217,7 +217,8 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
             'center': center.tolist(),
             'extent': extent.tolist(),
             'volume': rock['volume'],
-            'color': [1.0, 0.0, 0.0]  # RGB red
+            'color': [1.0, 0.0, 0.0],  # RGB red
+            'track_id': None,
         })
     
     # Add crater bounding boxes (orange) for each detected crater region
@@ -261,7 +262,8 @@ def classify_hazards(positive_cluster_list, depth_map_array, plane_equation, gri
             'diameter': crater['diameter_m'],
             'grid_location': [crater['max_depth_x'], crater['max_depth_y']],
             'num_cells': crater['num_cells'],
-            'color': [1.0, 0.5, 0.0]  # RGB orange
+            'color': [1.0, 0.5, 0.0],  # RGB orange
+            'track_id': None,
         })
     
     # ========== Hazard Summary ==========

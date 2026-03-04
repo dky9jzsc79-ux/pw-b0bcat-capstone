@@ -84,6 +84,13 @@ def flush_config_to_disk(model: dict):
     if "interface" not in model:
         model["interface"] = {}
     atomic_write_json(CONFIG_PATH, model)
+    # Trace: confirm write hit disk
+    tracking = model.get('tracking', {})
+    print(f"[CONFIG WRITE] Parameters.json flushed  "
+          f"iou={tracking.get('iou_threshold','?')}  "
+          f"alpha={tracking.get('ema_alpha','?')}  "
+          f"dbscan.eps={model.get('dbscan',{}).get('eps','?')}  "
+          f"t={model['updated_unix_s']:.2f}")
 
 
 class IntegratedGUI:
@@ -237,7 +244,7 @@ class IntegratedGUI:
         self.var_eps = tk.DoubleVar(value=initial_eps)
         
         eps_scale = ttk.Scale(
-            param_frame, from_=0.0001, to=0.05, orient="horizontal",
+            param_frame, from_=0.05, to=1.5, orient="horizontal",
             variable=self.var_eps, command=self._on_parameter_change,
             style='Thick.Horizontal.TScale', length=300
         )
@@ -266,6 +273,42 @@ class IntegratedGUI:
         
         self.lbl_minpts = ttk.Label(param_frame, text=f"{self.var_minpts.get()} pts")
         self.lbl_minpts.grid(row=8, column=0, sticky="w", pady=(0, 10))
+
+        # ---- Tracking: IoU Threshold
+        ttk.Label(param_frame, text="Tracking IoU Threshold", font=('TkDefaultFont', 10, 'bold')).grid(
+            row=9, column=0, sticky="w", pady=(0, 2)
+        )
+
+        initial_iou = self.config.get("tracking", {}).get("iou_threshold", 0.3)
+        self.var_iou = tk.DoubleVar(value=initial_iou)
+
+        iou_scale = ttk.Scale(
+            param_frame, from_=0.0, to=1.0, orient="horizontal",
+            variable=self.var_iou, command=self._on_parameter_change,
+            style='Thick.Horizontal.TScale', length=300
+        )
+        iou_scale.grid(row=10, column=0, sticky="ew", pady=(0, 5))
+
+        self.lbl_iou = ttk.Label(param_frame, text=f"{self.var_iou.get():.2f}")
+        self.lbl_iou.grid(row=11, column=0, sticky="w", pady=(0, 10))
+
+        # ---- Tracking: EMA Alpha
+        ttk.Label(param_frame, text="Tracking EMA Alpha", font=('TkDefaultFont', 10, 'bold')).grid(
+            row=12, column=0, sticky="w", pady=(0, 2)
+        )
+
+        initial_alpha = self.config.get("tracking", {}).get("ema_alpha", 0.6)
+        self.var_alpha = tk.DoubleVar(value=initial_alpha)
+
+        alpha_scale = ttk.Scale(
+            param_frame, from_=0.0, to=1.0, orient="horizontal",
+            variable=self.var_alpha, command=self._on_parameter_change,
+            style='Thick.Horizontal.TScale', length=300
+        )
+        alpha_scale.grid(row=13, column=0, sticky="ew", pady=(0, 5))
+
+        self.lbl_alpha = ttk.Label(param_frame, text=f"{self.var_alpha.get():.2f}")
+        self.lbl_alpha.grid(row=14, column=0, sticky="w", pady=(0, 10))
         
         # Status label
         self.lbl_status = ttk.Label(
@@ -274,7 +317,7 @@ class IntegratedGUI:
             foreground="green",
             font=('TkDefaultFont', 9)
         )
-        self.lbl_status.grid(row=9, column=0, sticky="w", pady=(5, 0))
+        self.lbl_status.grid(row=15, column=0, sticky="w", pady=(5, 0))
         
         # Info label
         info_label = ttk.Label(
@@ -284,7 +327,7 @@ class IntegratedGUI:
             font=('TkDefaultFont', 8),
             justify=tk.LEFT
         )
-        info_label.grid(row=10, column=0, sticky="w", pady=(5, 0))
+        info_label.grid(row=16, column=0, sticky="w", pady=(5, 0))
         
     def _create_summary_panel(self):
         """Display hazard summary information."""
@@ -375,6 +418,8 @@ class IntegratedGUI:
         ransac_cm = float(self.var_ransac.get())
         eps_m = float(self.var_eps.get())
         min_pts = int(self.var_minpts.get())
+        iou_thresh = float(self.var_iou.get())
+        ema_alpha = float(self.var_alpha.get())
         
         # Update interface section (UI state)
         if "interface" not in self.config:
@@ -390,11 +435,19 @@ class IntegratedGUI:
         self.config["ransac"]["distance_threshold"] = ransac_cm / 100.0  # Convert to meters
         self.config["dbscan"]["eps"] = eps_m
         self.config["dbscan"]["min_points"] = min_pts
+
+        # Update tracking section
+        if "tracking" not in self.config:
+            self.config["tracking"] = {}
+        self.config["tracking"]["iou_threshold"] = iou_thresh
+        self.config["tracking"]["ema_alpha"] = ema_alpha
         
         # Update display labels
         self.lbl_ransac.config(text=f"{ransac_cm:.1f} cm")
         self.lbl_eps.config(text=f"{eps_m:.2f} m")
         self.lbl_minpts.config(text=f"{min_pts} pts")
+        self.lbl_iou.config(text=f"{iou_thresh:.2f}")
+        self.lbl_alpha.config(text=f"{ema_alpha:.2f}")
         
         # Debounced write
         write_config_debounced(self.root, self.config)

@@ -38,6 +38,13 @@
         "enabled": false,
         "comment": "Enable temporal stacking: merges last 8 frames into a single PointCloud (max 4000 pts) before processing"
     },
+    "tracking": {
+        "enabled": true,
+        "iou_threshold": 0.3,
+        "ema_alpha": 0.6,
+        "max_coast_frames": 2,
+        "comment": "IoU matching threshold for track association; alpha=1.0 disables smoothing"
+    },
     "visualization": {
         "axes_limits": {
             "x_range": 30.0,

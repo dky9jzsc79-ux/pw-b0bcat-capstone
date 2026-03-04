@@ -141,7 +141,7 @@ class SliderUI:
                                                                         model["dbscan"]["eps"])
         self.var_eps = tk.DoubleVar(value=initial_eps)
         eps = ttk.Scale(
-            main, from_=0.0001, to=0.05, orient="horizontal",
+            main, from_=0.05, to=1.5, orient="horizontal",
             variable=self.var_eps, command=self._on_change
         )
         eps.grid(row=4, column=0, sticky="ew")
