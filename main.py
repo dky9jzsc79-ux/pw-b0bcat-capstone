@@ -356,9 +356,20 @@ Examples:
             save_path = cal_dir / f"{ts}.npz"
             baseline.save(str(save_path))
 
+            # Write baseline_path into Parameters.json (never Defaults.json)
+            rel_path = str(save_path.relative_to(_PROJECT_ROOT))
+            params_path = _PROJECT_ROOT / "Parameters.json"
+            import json as _json
+            with open(params_path, 'r') as f:
+                params = _json.load(f)
+            params.setdefault('differential', {})['baseline_path'] = rel_path
+            import time as _time
+            params['updated_unix_s'] = _time.time()
+            with open(params_path, 'w') as f:
+                _json.dump(params, f, indent=2)
+
             print(f"\n✓ Calibration baseline saved to: {save_path}")
-            print(f"  Update 'differential.baseline_path' in Defaults.json to:")
-            print(f"    \"baseline_path\": \"{save_path.relative_to(_PROJECT_ROOT)}\"")
+            print(f"✓ Parameters.json updated: differential.baseline_path = \"{rel_path}\"")
             return 0
 
         except Exception as e:
@@ -469,6 +480,19 @@ Examples:
     config = load_config()
     print("✓ Configuration loaded")
     
+    # Load calibration baseline from config (if available)
+    from pipeline.differential_analysis import CalibrationBaseline as _CB
+    baseline = None
+    diff_cfg = config.get('differential', {})
+    bp = diff_cfg.get('baseline_path', '')
+    if bp:
+        bp_path = Path(bp) if Path(bp).is_absolute() else _PROJECT_ROOT / bp
+        if bp_path.exists():
+            baseline = _CB.load(str(bp_path))
+            print(f"✓ Calibration baseline loaded from {bp_path}")
+        else:
+            print(f"⚠ Calibration baseline not found at {bp_path}")
+    
     print("\nLoading test data...")
     pcd_frame = o3d.io.read_point_cloud(str(test_data_path))
     print(f"✓ Loaded PointCloud with {len(pcd_frame.points)} points from {test_data_path.name}")
@@ -479,7 +503,7 @@ Examples:
         if args.dbscan_only:
             render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=True)
         else:
-            render_dict = process_frame(pcd_frame, config, parallel=parallel)
+            render_dict = process_frame(pcd_frame, config, parallel=parallel, baseline=baseline)
         
         # Display summary
         print("\n" + "="*60)

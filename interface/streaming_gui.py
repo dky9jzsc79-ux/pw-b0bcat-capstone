@@ -557,6 +557,15 @@ class StreamingIntegratedGUI:
                          bbox=dict(boxstyle='round', facecolor='yellow', alpha=0.8, 
                                   edgecolor='red', linewidth=2))
             
+            # Add warning overlay if no calibration baseline is loaded
+            if render_dict.get('calibration_required', False):
+                cal_text = "⚠ NO CALIBRATION BASELINE — run: python main.py --calibrate"
+                ax.text2D(0.5, 0.02, cal_text, transform=ax.transAxes,
+                         fontsize=10, fontweight='bold',
+                         color='white', ha='center', va='bottom',
+                         bbox=dict(boxstyle='round', facecolor='#cc3300', alpha=0.9,
+                                  edgecolor='darkred', linewidth=2))
+            
             ax.legend()
             ax.grid(True, alpha=0.3)
             

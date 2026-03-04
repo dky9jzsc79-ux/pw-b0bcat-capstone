@@ -75,18 +75,22 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True, baseline=None)
     """
     Execute the complete hazard detection pipeline on a single frame.
     
-    Uses differential analysis against a calibration baseline when available.
-    Falls back to DBSCAN-only mode when no baseline is provided.
+    Uses differential analysis against a calibration baseline.
+    When no baseline is provided the pipeline runs DBSCAN-only and sets
+    ``calibration_required=True`` in the render_dict so the interface
+    can warn the operator.
     
     Args:
         pcd_frame: Open3D PointCloud to process
         config: Configuration dictionary
         parallel: Use parallel execution for Stages 3 & 4 (default: True)
         verbose: Print detailed pipeline output (default: True)
-        baseline: CalibrationBaseline instance; if None, falls back to DBSCAN-only.
+        baseline: CalibrationBaseline instance; if None, runs without
+                  differential analysis and flags calibration_required.
     
     Returns:
-        dict: render_dict with all visualization data and hazard metadata
+        dict: render_dict with all visualization data and hazard metadata.
+              Includes ``calibration_required`` (bool).
     """
 
     # Stage 0: Radar-to-world coordinate transform (ADR-018)
@@ -95,11 +99,13 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True, baseline=None)
     pcd_frame = radar_to_world(pcd_frame, config)
     pcd_frame = _downsample_if_needed(pcd_frame, config)
 
-    # If uncalibrated (no baseline), fallback to DBSCAN-only
+    # If uncalibrated (no baseline), run DBSCAN-only and flag calibration_required
     if baseline is None:
         if verbose:
-            print("[process_frame] No calibration baseline — falling back to DBSCAN-only mode")
-        return process_frame_dbscan_only(pcd_frame, config, verbose=verbose)
+            print("[process_frame] ⚠ No calibration baseline — running without differential analysis")
+        render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=verbose)
+        render_dict['calibration_required'] = True
+        return render_dict
     
     if verbose:
         print("\n" + "="*60)
@@ -187,6 +193,7 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True, baseline=None)
                                        reliability_warning, verbose=verbose,
                                        cluster_list=cluster_list,
                                        negative_PC=negative_candidate_PC)
+    render_dict['calibration_required'] = False
     
     if verbose:
         print("\n" + "="*60)
