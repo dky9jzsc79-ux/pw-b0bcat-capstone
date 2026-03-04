@@ -678,13 +678,13 @@ class StreamingIntegratedGUI:
         viz_cfg = self.config.get('visualization', {})
         axes_limits = viz_cfg.get('axes_limits', {})
         
-        x_range = axes_limits.get('x_range', sensor.get('max_range_m', 30.0))
-        y_range = axes_limits.get('y_range', sensor.get('max_range_m', 30.0))
-        z_range = axes_limits.get('z_range', 10.0)
-        
-        ax.set_xlim(-x_range / 2, x_range / 2)
-        ax.set_ylim(-y_range / 2, y_range / 2)
-        ax.set_zlim(-z_range / 2, z_range / 2)
+        max_r = sensor.get('max_range_m', 30.0)
+        ax.set_xlim(axes_limits.get('x_min', -max_r / 2),
+                    axes_limits.get('x_max',  max_r / 2))
+        ax.set_ylim(axes_limits.get('y_min', -max_r / 2),
+                    axes_limits.get('y_max',  max_r / 2))
+        ax.set_zlim(axes_limits.get('z_min', -5.0),
+                    axes_limits.get('z_max',  5.0))
     
     def _update_summary_display(self):
         """Update hazard summary text."""

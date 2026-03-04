@@ -138,12 +138,9 @@ def create_visualization_figure(render_dict, config=None, figsize=(12, 10)):
         set_axes_equal(ax)
     else:
         # Use fixed operational scale
-        x_range = axes_limits.get('x_range', 30.0)
-        y_range = axes_limits.get('y_range', 30.0)
-        z_range = axes_limits.get('z_range', 10.0)
-        ax.set_xlim([-x_range/2, x_range/2])
-        ax.set_ylim([-y_range/2, y_range/2])
-        ax.set_zlim([0, z_range])
+        ax.set_xlim([axes_limits.get('x_min', -15.0), axes_limits.get('x_max', 15.0)])
+        ax.set_ylim([axes_limits.get('y_min', -15.0), axes_limits.get('y_max', 15.0)])
+        ax.set_zlim([axes_limits.get('z_min', -5.0), axes_limits.get('z_max', 5.0)])
         
         # Draw ground plane surface only in fixed-scale mode
         plane_config = viz_config.get('ground_plane_surface', {'enabled': True})
@@ -175,16 +172,16 @@ def draw_ground_plane_surface(ax, plane_equation, viz_config):
     coeffs = plane_equation.get('coefficients', [0, 0, 1, 0])
     a, b, c, d = coeffs
     
-    # Get scale from config
-    axes_limits = viz_config.get('axes_limits', {})
-    x_range = axes_limits.get('x_range', 30.0)
-    y_range = axes_limits.get('y_range', 30.0)
+    x_lo = axes_limits.get('x_min', -15.0)
+    x_hi = axes_limits.get('x_max', 15.0)
+    y_lo = axes_limits.get('y_min', -15.0)
+    y_hi = axes_limits.get('y_max', 15.0)
     
     # Create mesh grid
     plane_config = viz_config.get('ground_plane_surface', {})
     resolution = plane_config.get('mesh_resolution', 20)
-    x = np.linspace(-x_range/2, x_range/2, resolution)
-    y = np.linspace(-y_range/2, y_range/2, resolution)
+    x = np.linspace(x_lo, x_hi, resolution)
+    y = np.linspace(y_lo, y_hi, resolution)
     X, Y = np.meshgrid(x, y)
     
     # Calculate Z from plane equation: z = -(ax + by + d) / c

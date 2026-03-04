@@ -49,11 +49,14 @@
     },
     "visualization": {
         "axes_limits": {
-            "x_range": 30.0,
-            "y_range": 30.0,
-            "z_range": 10.0,
-            "auto_scale": true,
-            "comment": "auto_scale=true fits to data (test mode), false uses fixed ranges (operational mode)"
+            "x_min": -5.0,
+            "x_max": 5.0,
+            "y_min": 0.0,
+            "y_max": 5.0,
+            "z_min": -5.0,
+            "z_max": 5.0,
+            "auto_scale": false,
+            "comment": "auto_scale=true fits to data (test mode), false uses fixed min/max (operational mode)"
         },
         "point_sizes": {
             "ground": 5,
