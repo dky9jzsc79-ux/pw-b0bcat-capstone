@@ -205,7 +205,7 @@ def parser_one_mmw_demo_output_packet(data, readNumBytes,debug=False):
             print(f"[DIAG] totalPacketNumBytes={totalPacketNumBytes}, readNumBytes={readNumBytes}, "
                 f"numDetObj={numDetObj}, numTlv={numTlv}, headerStart={headerStartIndex}")
             for tlvIndex in range(numTlv):
-                if tlvStart + 8 > packet_end:
+                if tlvStart + 8 > packetEnd:
                     result = TC_FAIL
                     print("********** Frame Fail, TLV header exceeds packet bounds **********")
                     break
@@ -215,7 +215,7 @@ def parser_one_mmw_demo_output_packet(data, readNumBytes,debug=False):
                 payloadStart = tlvStart + 8
                 payloadLen = tlvLen - 8
 
-                if tlvLen < 8 or tlvStart + tlvLen > packet_end:
+                if tlvLen < 8 or tlvStart + tlvLen > packetEnd:
                     result = TC_FAIL
                     print("********** Frame Fail, invalid TLV length **********")
                     break
