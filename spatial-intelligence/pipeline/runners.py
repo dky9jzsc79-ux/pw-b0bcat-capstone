@@ -119,11 +119,11 @@ def run_continuous_mode_with_gui(
     # Process first frame for initial display
     print("\nProcessing initial frame for GUI...")
     pcd_frame = o3d.io.read_point_cloud(str(pcd_path))
-    pcd_frame = radar_to_world(pcd_frame, config)
     if stack_enabled:
         stacker.add(pcd_frame)
         # Initial frame goes through without waiting for a full batch
     if passthrough:
+        pcd_frame = radar_to_world(pcd_frame, config)
         initial_render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
     elif dbscan_only:
         initial_render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=False)
@@ -187,9 +187,6 @@ def run_continuous_mode_with_gui(
                             continue  # Buffer filling - wait for 8 frames
                         pcd_frame = stacker.drain()
                     
-                    # Radar-to-world transform (no-op when orientation is "standard")
-                    pcd_frame = radar_to_world(pcd_frame, local_config)
-
                     # ---- Calibration frame collection ----
                     if calibration_state['requested'] and not calibration_state['collecting']:
                         # Start a new calibration run
@@ -202,7 +199,9 @@ def run_continuous_mode_with_gui(
 
                     if calibration_state['collecting']:
                         import copy as _copy
-                        cal_buffer.append(_copy.deepcopy(pcd_frame))
+                        # Transform to world frame for calibration baseline
+                        cal_pcd = radar_to_world(_copy.deepcopy(pcd_frame), local_config)
+                        cal_buffer.append(cal_pcd)
                         calibration_state['collected'] = len(cal_buffer)
                         calibration_state['message'] = f"Collecting {len(cal_buffer)}/{calibration_state['n_frames']}..."
                         print(f"  [Calibrate] frame {len(cal_buffer)}/{calibration_state['n_frames']}")
@@ -245,8 +244,11 @@ def run_continuous_mode_with_gui(
                                 cal_buffer.clear()
 
                     # Process frame - catch pipeline errors gracefully
+                    # radar_to_world is called inside process_frame / process_frame_dbscan_only;
+                    # only passthrough needs an explicit transform here.
                     try:
                         if passthrough:
+                            pcd_frame = radar_to_world(pcd_frame, local_config)
                             render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
                         elif dbscan_only:
                             render_dict = process_frame_dbscan_only(pcd_frame, local_config, verbose=False)
@@ -419,13 +421,13 @@ def run_continuous_mode(
                         continue  # Buffer filling - wait for 8 frames
                     pcd_frame = stacker.drain()
                 
-                # Radar-to-world transform (no-op when orientation is "standard")
-                pcd_frame = radar_to_world(pcd_frame, config)
-
                 # Process frame - catch pipeline errors gracefully
+                # radar_to_world is called inside process_frame / process_frame_dbscan_only;
+                # only passthrough needs an explicit transform here.
                 frame_start = time.time()
                 try:
                     if passthrough:
+                        pcd_frame = radar_to_world(pcd_frame, config)
                         render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
                     elif dbscan_only:
                         render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=False)
