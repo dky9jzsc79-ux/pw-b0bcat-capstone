@@ -202,8 +202,6 @@ def parser_one_mmw_demo_output_packet(data, readNumBytes,debug=False):
             packetEnd = headerStartIndex + totalPacketNumBytes
             tlvStart = headerStartIndex + headerNumBytes
 
-            print(f"[DIAG] totalPacketNumBytes={totalPacketNumBytes}, readNumBytes={readNumBytes}, "
-                f"numDetObj={numDetObj}, numTlv={numTlv}, headerStart={headerStartIndex}")
             for tlvIndex in range(numTlv):
                 if tlvStart + 8 > packetEnd:
                     result = TC_FAIL
@@ -213,9 +211,9 @@ def parser_one_mmw_demo_output_packet(data, readNumBytes,debug=False):
                 tlvType = getUint32(data[tlvStart + 0:tlvStart + 4:1])
                 tlvLen = getUint32(data[tlvStart + 4:tlvStart + 8:1])
                 payloadStart = tlvStart + 8
-                payloadLen = tlvLen - 8
+                payloadLen = tlvLen  # tlvLen is payload-only (excludes 8-byte TLV header)
 
-                if tlvLen < 8 or tlvStart + tlvLen > packetEnd:
+                if tlvStart + 8 + tlvLen > packetEnd:
                     result = TC_FAIL
                     print("********** Frame Fail, invalid TLV length **********")
                     break
@@ -230,10 +228,7 @@ def parser_one_mmw_demo_output_packet(data, readNumBytes,debug=False):
                     expectedPayloadLen = numDetObj * 16
                     if payloadLen < expectedPayloadLen:
                         result = TC_FAIL
-                        print(f"********** Frame Fail, TLV type 1 payload too short **********")
-                        print(f"[DIAG] numDetObj={numDetObj}, expectedPayload={expectedPayloadLen}, "
-                          f"actualPayload={payloadLen}, tlvLen={tlvLen}")
-                        print(f"[DIAG] TLV header bytes: {data[tlvStart:tlvStart+8].hex()}")
+                        print("********** Frame Fail, TLV type 1 payload too short **********")
                         break
 
                     for obj in range(numDetObj):
@@ -289,7 +284,7 @@ def parser_one_mmw_demo_output_packet(data, readNumBytes,debug=False):
                         detectedSNR_array.append(snr)
                         detectedNoise_array.append(noise)
 
-                tlvStart = tlvStart + tlvLen
+                tlvStart = tlvStart + 8 + tlvLen  # advance past TLV header + payload
 
             if result == TC_PASS:
                 if len(detectedX_array) != numDetObj:
