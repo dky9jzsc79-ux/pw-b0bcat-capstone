@@ -1,3 +1,5 @@
+import datetime
+import json
 import time
 import threading
 import sys
@@ -87,6 +89,23 @@ def run_continuous_mode_with_gui(
     render_queue = Queue(maxsize=50)  # Larger for GUI display
     stop_event = threading.Event()
     pause_event = threading.Event()  # Controls producer pause state
+
+    # Shared calibration state between consumer thread and GUI
+    # Keys:
+    #   collecting (bool)   – True while consumer is buffering cal frames
+    #   requested (bool)    – GUI sets True to trigger collection
+    #   n_frames (int)      – how many frames to collect
+    #   collected (int)     – frames collected so far
+    #   baseline            – CalibrationBaseline or None
+    #   message (str)       – human-readable status
+    calibration_state = {
+        'collecting': False,
+        'requested': False,
+        'n_frames': 10,
+        'collected': 0,
+        'baseline': None,
+        'message': '',
+    }
     
     # Load initial configuration
     config = load_config()
@@ -94,6 +113,8 @@ def run_continuous_mode_with_gui(
     stacker = FrameStacker()
     tracker = HazardTracker(config)
     baseline = _load_baseline(config)
+    calibration_state['baseline'] = baseline
+    calibration_state['n_frames'] = config.get('differential', {}).get('calibration_frames', 10)
 
     # Process first frame for initial display
     print("\nProcessing initial frame for GUI...")
@@ -133,6 +154,7 @@ def run_continuous_mode_with_gui(
         local_config = config.copy()
         local_baseline = baseline
         infinite_mode = max_frames is None or max_frames == 0
+        cal_buffer = []  # frames collected during calibration
         
         try:
             while not stop_event.is_set():
@@ -153,6 +175,7 @@ def run_continuous_mode_with_gui(
                         if new_baseline is not None:
                             local_baseline = new_baseline
                             baseline = new_baseline
+                            calibration_state['baseline'] = new_baseline
                         last_config_reload = time.time()
                     
                     # Get frame
@@ -166,6 +189,60 @@ def run_continuous_mode_with_gui(
                     
                     # Radar-to-world transform (no-op when orientation is "standard")
                     pcd_frame = radar_to_world(pcd_frame, local_config)
+
+                    # ---- Calibration frame collection ----
+                    if calibration_state['requested'] and not calibration_state['collecting']:
+                        # Start a new calibration run
+                        cal_buffer.clear()
+                        calibration_state['collecting'] = True
+                        calibration_state['collected'] = 0
+                        calibration_state['message'] = 'Collecting frames...'
+                        calibration_state['requested'] = False
+                        print(f"[Calibrate] Starting baseline collection ({calibration_state['n_frames']} frames)...")
+
+                    if calibration_state['collecting']:
+                        import copy as _copy
+                        cal_buffer.append(_copy.deepcopy(pcd_frame))
+                        calibration_state['collected'] = len(cal_buffer)
+                        calibration_state['message'] = f"Collecting {len(cal_buffer)}/{calibration_state['n_frames']}..."
+                        print(f"  [Calibrate] frame {len(cal_buffer)}/{calibration_state['n_frames']}")
+
+                        if len(cal_buffer) >= calibration_state['n_frames']:
+                            # Build baseline
+                            try:
+                                new_bl = CalibrationBaseline()
+                                new_bl.calibrate_from_frames(cal_buffer, local_config)
+
+                                # Save to disk
+                                ts = datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
+                                cal_dir = _PROJECT_ROOT / "calibration"
+                                cal_dir.mkdir(exist_ok=True)
+                                save_path = cal_dir / f"{ts}.npz"
+                                new_bl.save(str(save_path))
+
+                                # Write baseline_path into Parameters.json
+                                rel_path = str(save_path.relative_to(_PROJECT_ROOT))
+                                with open(PARAMETERS_PATH, 'r') as f:
+                                    params = json.load(f)
+                                params.setdefault('differential', {})['baseline_path'] = rel_path
+                                import time as _time
+                                params['updated_unix_s'] = _time.time()
+                                with open(PARAMETERS_PATH, 'w') as f:
+                                    json.dump(params, f, indent=2)
+
+                                # Activate immediately
+                                local_baseline = new_bl
+                                baseline = new_bl
+                                calibration_state['baseline'] = new_bl
+                                calibration_state['message'] = f'Baseline saved \u2192 {rel_path}'
+                                print(f"[Calibrate] \u2713 Baseline saved to {save_path}")
+                                print(f"[Calibrate] \u2713 Parameters.json updated")
+                            except Exception as e:
+                                calibration_state['message'] = f'Calibration failed: {e}'
+                                print(f"[Calibrate] \u2717 Error: {e}")
+                            finally:
+                                calibration_state['collecting'] = False
+                                cal_buffer.clear()
 
                     # Process frame - catch pipeline errors gracefully
                     try:
@@ -227,7 +304,7 @@ def run_continuous_mode_with_gui(
     
     try:
         from interface.streaming_gui import launch_streaming_gui
-        launch_streaming_gui(render_queue, config, initial_render_dict, pause_event, stacker)
+        launch_streaming_gui(render_queue, config, initial_render_dict, pause_event, stacker, calibration_state)
     except KeyboardInterrupt:
         print("\nShutdown requested...")
     finally:

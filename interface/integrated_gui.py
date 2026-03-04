@@ -211,30 +211,9 @@ class IntegratedGUI:
         # Configure grid
         param_frame.columnconfigure(0, weight=1)
         
-        # ---- Ground Plane (cm)
-        ttk.Label(param_frame, text="Ground Plane (cm)", font=('TkDefaultFont', 10, 'bold')).grid(
-            row=0, column=0, sticky="w", pady=(0, 2)
-        )
-        
-        initial_ransac_cm = self.config.get("interface", {}).get(
-            "ransac_distance_threshold_cm",
-            self.config["ransac"]["distance_threshold"] * 100.0
-        )
-        self.var_ransac = tk.DoubleVar(value=initial_ransac_cm)
-        
-        ransac_scale = ttk.Scale(
-            param_frame, from_=0.01, to=5.0, orient="horizontal",
-            variable=self.var_ransac, command=self._on_parameter_change,
-            style='Thick.Horizontal.TScale', length=300
-        )
-        ransac_scale.grid(row=1, column=0, sticky="ew", pady=(0, 5))
-        
-        self.lbl_ransac = ttk.Label(param_frame, text=f"{self.var_ransac.get():.1f} cm")
-        self.lbl_ransac.grid(row=2, column=0, sticky="w", pady=(0, 10))
-        
         # ---- Clustering Radius (m)
         ttk.Label(param_frame, text="Clustering Radius (m)", font=('TkDefaultFont', 10, 'bold')).grid(
-            row=3, column=0, sticky="w", pady=(0, 2)
+            row=0, column=0, sticky="w", pady=(0, 2)
         )
         
         initial_eps = self.config.get("interface", {}).get("dbscan", {}).get(
@@ -248,14 +227,14 @@ class IntegratedGUI:
             variable=self.var_eps, command=self._on_parameter_change,
             style='Thick.Horizontal.TScale', length=300
         )
-        eps_scale.grid(row=4, column=0, sticky="ew", pady=(0, 5))
+        eps_scale.grid(row=1, column=0, sticky="ew", pady=(0, 5))
         
         self.lbl_eps = ttk.Label(param_frame, text=f"{self.var_eps.get():.2f} m")
-        self.lbl_eps.grid(row=5, column=0, sticky="w", pady=(0, 10))
+        self.lbl_eps.grid(row=2, column=0, sticky="w", pady=(0, 10))
         
         # ---- Clustering Min Points
         ttk.Label(param_frame, text="Clustering Min Points (pts)", font=('TkDefaultFont', 10, 'bold')).grid(
-            row=6, column=0, sticky="w", pady=(0, 2)
+            row=3, column=0, sticky="w", pady=(0, 2)
         )
         
         initial_minpts = self.config.get("interface", {}).get("dbscan", {}).get(
@@ -269,14 +248,14 @@ class IntegratedGUI:
             variable=self.var_minpts, command=self._on_parameter_change,
             style='Thick.Horizontal.TScale', length=300
         )
-        minpts_scale.grid(row=7, column=0, sticky="ew", pady=(0, 5))
+        minpts_scale.grid(row=4, column=0, sticky="ew", pady=(0, 5))
         
         self.lbl_minpts = ttk.Label(param_frame, text=f"{self.var_minpts.get()} pts")
-        self.lbl_minpts.grid(row=8, column=0, sticky="w", pady=(0, 10))
+        self.lbl_minpts.grid(row=5, column=0, sticky="w", pady=(0, 10))
 
         # ---- Tracking: IoU Threshold
         ttk.Label(param_frame, text="Tracking IoU Threshold", font=('TkDefaultFont', 10, 'bold')).grid(
-            row=9, column=0, sticky="w", pady=(0, 2)
+            row=6, column=0, sticky="w", pady=(0, 2)
         )
 
         initial_iou = self.config.get("tracking", {}).get("iou_threshold", 0.3)
@@ -287,14 +266,14 @@ class IntegratedGUI:
             variable=self.var_iou, command=self._on_parameter_change,
             style='Thick.Horizontal.TScale', length=300
         )
-        iou_scale.grid(row=10, column=0, sticky="ew", pady=(0, 5))
+        iou_scale.grid(row=7, column=0, sticky="ew", pady=(0, 5))
 
         self.lbl_iou = ttk.Label(param_frame, text=f"{self.var_iou.get():.2f}")
-        self.lbl_iou.grid(row=11, column=0, sticky="w", pady=(0, 10))
+        self.lbl_iou.grid(row=8, column=0, sticky="w", pady=(0, 10))
 
         # ---- Tracking: EMA Alpha
         ttk.Label(param_frame, text="Tracking EMA Alpha", font=('TkDefaultFont', 10, 'bold')).grid(
-            row=12, column=0, sticky="w", pady=(0, 2)
+            row=9, column=0, sticky="w", pady=(0, 2)
         )
 
         initial_alpha = self.config.get("tracking", {}).get("ema_alpha", 0.6)
@@ -305,10 +284,10 @@ class IntegratedGUI:
             variable=self.var_alpha, command=self._on_parameter_change,
             style='Thick.Horizontal.TScale', length=300
         )
-        alpha_scale.grid(row=13, column=0, sticky="ew", pady=(0, 5))
+        alpha_scale.grid(row=10, column=0, sticky="ew", pady=(0, 5))
 
         self.lbl_alpha = ttk.Label(param_frame, text=f"{self.var_alpha.get():.2f}")
-        self.lbl_alpha.grid(row=14, column=0, sticky="w", pady=(0, 10))
+        self.lbl_alpha.grid(row=11, column=0, sticky="w", pady=(0, 10))
         
         # Status label
         self.lbl_status = ttk.Label(
@@ -317,7 +296,7 @@ class IntegratedGUI:
             foreground="green",
             font=('TkDefaultFont', 9)
         )
-        self.lbl_status.grid(row=15, column=0, sticky="w", pady=(5, 0))
+        self.lbl_status.grid(row=12, column=0, sticky="w", pady=(5, 0))
         
         # Info label
         info_label = ttk.Label(
@@ -327,7 +306,7 @@ class IntegratedGUI:
             font=('TkDefaultFont', 8),
             justify=tk.LEFT
         )
-        info_label.grid(row=16, column=0, sticky="w", pady=(5, 0))
+        info_label.grid(row=13, column=0, sticky="w", pady=(5, 0))
         
     def _create_summary_panel(self):
         """Display hazard summary information."""
@@ -415,7 +394,6 @@ class IntegratedGUI:
     def _on_parameter_change(self, *_):
         """Handle parameter slider changes."""
         # Get current slider values
-        ransac_cm = float(self.var_ransac.get())
         eps_m = float(self.var_eps.get())
         min_pts = int(self.var_minpts.get())
         iou_thresh = float(self.var_iou.get())
@@ -427,12 +405,10 @@ class IntegratedGUI:
         if "dbscan" not in self.config["interface"]:
             self.config["interface"]["dbscan"] = {}
         
-        self.config["interface"]["ransac_distance_threshold_cm"] = ransac_cm
         self.config["interface"]["dbscan"]["epsilon_m"] = eps_m
         self.config["interface"]["dbscan"]["min_points"] = min_pts
         
         # Update pipeline section (actual values pipeline reads)
-        self.config["ransac"]["distance_threshold"] = ransac_cm / 100.0  # Convert to meters
         self.config["dbscan"]["eps"] = eps_m
         self.config["dbscan"]["min_points"] = min_pts
 
@@ -443,7 +419,6 @@ class IntegratedGUI:
         self.config["tracking"]["ema_alpha"] = ema_alpha
         
         # Update display labels
-        self.lbl_ransac.config(text=f"{ransac_cm:.1f} cm")
         self.lbl_eps.config(text=f"{eps_m:.2f} m")
         self.lbl_minpts.config(text=f"{min_pts} pts")
         self.lbl_iou.config(text=f"{iou_thresh:.2f}")
