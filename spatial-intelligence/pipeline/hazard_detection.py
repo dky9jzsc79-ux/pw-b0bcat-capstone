@@ -89,8 +89,13 @@ def detect_positive_hazards(positive_points_PC, config, verbose=True):
 
 def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, config, verbose=True):
     """
-    Execute Stage 4: Negative Hazard Detection (Hybrid Depth Map).
-    
+    DEPRECATED — Execute Stage 4: Negative Hazard Detection (Hybrid Depth Map).
+
+    .. deprecated::
+        This function is superseded by ``differential_analysis.cluster_negative_hazards()``
+        (Alt A) and ``differential_analysis.cluster_cold_regions()`` (Alt B) in Phase 2.
+        It is no longer called by the active pipeline flow.
+
     Builds a depth map from ground points, adds partial measurements from negative points,
     generates a baseline via grey dilation, and infers unseen areas to detect craters.
     

@@ -21,7 +21,6 @@ import open3d as o3d
 
 # Import pipeline modules
 from pipeline.config_loader import load_config
-from pipeline.ground_plane import GroundPlaneReliabilityError
 from pipeline.manager import process_frame, process_frame_dbscan_only
 from pipeline.runners import run_continuous_mode, run_continuous_mode_with_gui
 
@@ -213,6 +212,17 @@ Examples:
         action='store_true',
         help='Loop the CSV replay indefinitely (use with --continuous-gui --infinite)'
     )
+    parser.add_argument(
+        '--calibrate',
+        action='store_true',
+        help='Capture frames and build a calibration baseline for differential analysis, then exit'
+    )
+    parser.add_argument(
+        '--calibration-frames',
+        type=int,
+        default=None,
+        help='Number of frames to capture for calibration (default: from config differential.calibration_frames)'
+    )
     
     args = parser.parse_args()
     
@@ -283,6 +293,78 @@ Examples:
 
     print("PointCloud Hazard Detection Pipeline")
     print("="*60)
+
+    # ---- Calibration mode ------------------------------------------------
+    if args.calibrate:
+        try:
+            import datetime
+            from pipeline.config_loader import load_config as _load_cfg
+            from pipeline.coordinate_transform import radar_to_world
+
+            config = _load_cfg()
+            diff_cfg = config.get('differential', {})
+            n_frames = args.calibration_frames or diff_cfg.get('calibration_frames', 10)
+            print(f"\n[Calibrate] Capturing {n_frames} frames for baseline...")
+
+            # Determine data source (live, replay, or simulated)
+            if live_producer is not None:
+                from queue import Queue
+                import threading
+                data_q = Queue(maxsize=50)
+                stop_ev = threading.Event()
+                t = threading.Thread(
+                    target=live_producer.run_threaded,
+                    args=(data_q, n_frames, stop_ev),
+                    daemon=True,
+                )
+                t.start()
+                captured = []
+                while len(captured) < n_frames and not stop_ev.is_set():
+                    try:
+                        pcd = data_q.get(timeout=5.0)
+                        pcd = radar_to_world(pcd, config)
+                        captured.append(pcd)
+                        print(f"  captured frame {len(captured)}/{n_frames}")
+                    except Exception:
+                        break
+                stop_ev.set()
+                live_producer.stop()
+            else:
+                # Simulated data
+                test_data_path = Path(__file__).parent / 'golden_test_data.pcd'
+                if not test_data_path.exists():
+                    test_data_path = Path(__file__).parent / 'pipeline' / 'golden_test_data.pcd'
+                if not test_data_path.exists():
+                    print("❌ ERROR: No data source for calibration (provide --live or --replay, or ensure golden_test_data.pcd exists)")
+                    return 1
+                pcd = o3d.io.read_point_cloud(str(test_data_path))
+                pcd = radar_to_world(pcd, config)
+                captured = [pcd] * n_frames
+                print(f"  Using simulated data ({test_data_path.name}) × {n_frames}")
+
+            if len(captured) == 0:
+                print("❌ ERROR: No frames captured for calibration")
+                return 1
+
+            from pipeline.differential_analysis import CalibrationBaseline
+            baseline = CalibrationBaseline()
+            baseline.calibrate_from_frames(captured, config)
+
+            ts = datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
+            cal_dir = _PROJECT_ROOT / "calibration"
+            cal_dir.mkdir(exist_ok=True)
+            save_path = cal_dir / f"{ts}.npz"
+            baseline.save(str(save_path))
+
+            print(f"\n✓ Calibration baseline saved to: {save_path}")
+            print(f"  Update 'differential.baseline_path' in Defaults.json to:")
+            print(f"    \"baseline_path\": \"{save_path.relative_to(_PROJECT_ROOT)}\"")
+            return 0
+
+        except Exception as e:
+            print(f"❌ Calibration error: {e}")
+            traceback.print_exc()
+            return 1
     
     # Test visualizer mode - launches GUI with generated test landscapes
     if args.test_viz:
@@ -482,11 +564,6 @@ Examples:
         
         return 0
         
-    except GroundPlaneReliabilityError as e:
-        print(f"\n❌ Pipeline aborted: {e}")
-        print("Frame skipped due to unreliable ground plane segmentation.")
-        return 1
-    
     except Exception as e:
         print(f"\n❌ Pipeline error: {e}")
         traceback.print_exc()

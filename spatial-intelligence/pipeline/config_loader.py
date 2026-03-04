@@ -2,6 +2,7 @@
 Configuration loader for the PointCloud processing pipeline.
 Manages loading and initialization of Parameters.json from Defaults.json.
 
+Supports differential analysis + tracking configuration (Phase 2).
 All spatial values are in meters (1.0 = 1 meter).
 """
 
@@ -65,7 +66,7 @@ def load_config(force_reset: bool = False) -> dict:
         force_reset: If True, reset Parameters.json from Defaults.json (default: False)
     
     Returns:
-        dict: Configuration dictionary with 'sensor', 'ransac', 'dbscan', 'thresholds' sections
+        dict: Configuration dictionary with 'sensor', 'differential', 'dbscan', 'thresholds', 'tracking' sections
     
     Raises:
         FileNotFoundError: If Defaults.json is missing
@@ -111,7 +112,11 @@ def load_config(force_reset: bool = False) -> dict:
     print(f"  Voxel size: {config['thresholds']['voxel_size']}m ({config['thresholds']['voxel_size']*100:.0f}cm)")
     print(f"  Min hazard size: {config['thresholds'].get('min_hazard_size', 0.20)}m")
     print(f"  Slope threshold: {config['thresholds']['slope_degrees']}°")
-    print(f"  RANSAC distance_threshold: {config['ransac']['distance_threshold']}m")
+    diff_cfg = config.get('differential', {})
+    if diff_cfg:
+        print(f"  Differential: enabled={diff_cfg.get('enabled', False)}, z_threshold={diff_cfg.get('z_threshold', '?')}m")
+    else:
+        print(f"  Differential: not configured")
     print(f"  DBSCAN eps: {config['dbscan']['eps']}m, min_points: {config['dbscan']['min_points']}")
     stack_cfg = config.get('stack', {})
     print(f"  Stack: enabled={stack_cfg.get('enabled', False)}")

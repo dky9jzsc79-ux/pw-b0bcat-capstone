@@ -12,11 +12,13 @@
         "radar_axes": "xyz_elev_range_azim",
         "comment": "LTV deployment (ADR-018): 2.0m height, -26° tilt, inverted mount, IWR6843LEVM firmware axes x=elev y=range z=azim"
     },
-    "ransac": {
-        "distance_threshold": 0.02,
-        "ransac_n": 3,
-        "num_iterations": 100,
-        "comment": "distance_threshold in meters"
+    "differential": {
+        "enabled": true,
+        "baseline_path": "calibration/baseline_latest.npz",
+        "z_threshold": 0.10,
+        "snr_cold_threshold": -200,
+        "calibration_frames": 10,
+        "comment": "z_threshold in meters; snr_cold_threshold in 0.1dB units"
     },
     "dbscan": {
         "eps": 0.50,
