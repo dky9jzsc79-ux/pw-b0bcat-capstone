@@ -228,16 +228,16 @@ def parser_one_mmw_demo_output_packet(data, readNumBytes,debug=False):
                 # TLV type 1: Detected points (x, y, z, v), 16 bytes per object
                 if tlvType == 1:
                     expectedPayloadLen = numDetObj * 16
-                    if payload_len < expectedPayload_len:
+                    if payloadLen < expectedPayloadLen:
                         result = TC_FAIL
                         print(f"********** Frame Fail, TLV type 1 payload too short **********")
-                        print(f"[DIAG] numDetObj={numDetObj}, expectedPayload={expectedPayload_len}, "
-                          f"actualPayload={payload_len}, tlvLen={tlvLen}")
+                        print(f"[DIAG] numDetObj={numDetObj}, expectedPayload={expectedPayloadLen}, "
+                          f"actualPayload={payloadLen}, tlvLen={tlvLen}")
                         print(f"[DIAG] TLV header bytes: {data[tlvStart:tlvStart+8].hex()}")
                         break
 
                     for obj in range(numDetObj):
-                        objOffset = payload_start + (obj * 16)
+                        objOffset = payloadStart + (obj * 16)
 
                         x = struct.unpack('<f', bytes(data[objOffset + 0:objOffset + 4]))[0]
                         y = struct.unpack('<f', bytes(data[objOffset + 4:objOffset + 8]))[0]
@@ -276,20 +276,20 @@ def parser_one_mmw_demo_output_packet(data, readNumBytes,debug=False):
                 # TLV type 7: SNR and noise, 4 bytes per object (uint16 + uint16)
                 elif tlvType == 7:
                     expectedPayloadLen = numDetObj * 4
-                    if payload_len < expectedPayload_len:
+                    if payloadLen < expectedPayloadLen:
                         result = TC_FAIL
                         print("********** Frame Fail, TLV type 7 payload too short **********")
                         break
 
                     for obj in range(numDetObj):
-                        objOffset = payload_start + (obj * 4)
+                        objOffset = payloadStart + (obj * 4)
                         snr = getUint16(data[objOffset + 0:objOffset + 2:1])
                         noise = getUint16(data[objOffset + 2:objOffset + 4:1])
 
                         detectedSNR_array.append(snr)
                         detectedNoise_array.append(noise)
 
-                tlv_start = tlv_start + tlv_len
+                tlvStart = tlvStart + tlvLen
 
             if result == TC_PASS:
                 if len(detectedX_array) != numDetObj:
