@@ -14,16 +14,13 @@ import open3d as o3d
 
 
 def generate_render_dict(noise_PC, bounding_box_list, hazard_summary,
-                        reliability_warning=False, verbose=True, cluster_list=None, negative_PC=None):
+                        reliability_warning=False, verbose=True, cluster_list=None,
+                        negative_PC=None, ground_PC=None, baseline_z=None):
     """
     Execute Stage 6: Output Generation.
     
     Assembles all pipeline results into a render dictionary for the interface subsystem.
     Converts Open3D PointClouds to NumPy arrays and packages metadata for matplotlib/tkinter.
-    
-    In Phase 2 (differential analysis) there is no ground plane PointCloud.
-    All detected points (clusters, noise, negative candidates) are rendered
-    as "noise" (grey) for consistency.
     
     Args:
         noise_PC: Open3D PointCloud of noise points from DBSCAN
@@ -33,16 +30,11 @@ def generate_render_dict(noise_PC, bounding_box_list, hazard_summary,
         verbose: Print detailed output (default: True)
         cluster_list: List of Open3D PointClouds for rock clusters (optional)
         negative_PC: Open3D PointCloud of negative points below baseline (optional)
+        ground_PC: Open3D PointCloud of the ground cluster (optional)
+        baseline_z: Calibrated Baseline Plane Z (float, optional)
     
     Returns:
-        dict: render_dict with keys:
-            - 'ground_points': Nx3 NumPy array (empty — no ground plane in differential mode)
-            - 'ground_colors': Nx3 NumPy array
-            - 'noise_points': Nx3 NumPy array (x, y, z) — all detected points
-            - 'noise_colors': Nx3 NumPy array (r, g, b) - grey
-            - 'bounding_boxes': List of dicts with min/max bounds, center, extent, color
-            - 'hazard_summary': dict with hazard counts and analysis results
-            - 'plane_equation': stub dict (no ground plane in differential mode)
+        dict: render_dict with visualisation data.
     """
     
     if verbose:
@@ -50,9 +42,14 @@ def generate_render_dict(noise_PC, bounding_box_list, hazard_summary,
     
     render_dict = {}
     
-    # 1. Ground plane — empty in differential mode (no RANSAC ground segmentation)
-    render_dict['ground_points'] = np.empty((0, 3))
-    render_dict['ground_colors'] = np.empty((0, 3))
+    # 1. Ground cluster points (blue when calibrated, empty otherwise)
+    if ground_PC is not None and len(ground_PC.points) > 0:
+        ground_pts = np.asarray(ground_PC.points)
+        render_dict['ground_points'] = ground_pts
+        render_dict['ground_colors'] = np.tile([0.0, 0.4, 1.0], (len(ground_pts), 1))
+    else:
+        render_dict['ground_points'] = np.empty((0, 3))
+        render_dict['ground_colors'] = np.empty((0, 3))
     
     # 2. Noise/Hazard points - combine DBSCAN noise + cluster points + negative points
     all_noise_points = [np.asarray(noise_PC.points)] if len(noise_PC.points) > 0 else []
@@ -105,23 +102,34 @@ def generate_render_dict(noise_PC, bounding_box_list, hazard_summary,
     # 4.5 Add reliability warning flag
     render_dict['reliability_warning'] = reliability_warning
     
-    # 5. Plane equation stub (no ground plane in differential mode)
-    render_dict['plane_equation'] = {
-        'coefficients': [0.0, 0.0, 1.0, 0.0],
-        'normal': [0.0, 0.0, 1.0],
-    }
+    # 5. Plane equation — real baseline when calibrated, stub otherwise
+    if baseline_z is not None:
+        render_dict['plane_equation'] = {
+            'coefficients': [0.0, 0.0, 1.0, -baseline_z],
+            'normal': [0.0, 0.0, 1.0],
+        }
+        render_dict['baseline_plane_color'] = [0.0, 0.4, 1.0]
+    else:
+        render_dict['plane_equation'] = {
+            'coefficients': [0.0, 0.0, 1.0, 0.0],
+            'normal': [0.0, 0.0, 1.0],
+        }
     
     if verbose:
         print(f"\n  === RENDER DICTIONARY ASSEMBLED ===")
         print(f"  Contents:")
-        print(f"    - ground_points: {len(render_dict['ground_points'])} × 3 array (empty — differential mode)")
+        ground_label = f"{len(render_dict['ground_points'])} pts (blue)" if ground_PC else "empty"
+        print(f"    - ground_points: {ground_label}")
         print(f"    - noise_points: {len(noise_points)} × 3 array")
         print(f"    - noise_colors: {len(noise_points)} × 3 array")
-        print(f"    - bounding_boxes: {len(bounding_box_list)} hazard boxes")
+        print(f"    - bounding_boxes: {len(bounding_box_list)} boxes")
         print(f"    - hazard_summary: {hazard_summary['total_hazards']} total hazards")
         print(f"      • Craters: {hazard_summary.get('num_crater_hazards', 0)}")
         print(f"      • Rocks: {hazard_summary['num_rock_hazards']}")
-        print(f"    - plane_equation: stub (differential mode)")
+        if baseline_z is not None:
+            print(f"    - baseline_z: {baseline_z:.4f} m (plane active)")
+        else:
+            print(f"    - plane_equation: stub (no baseline)")
         
         print(f"\n  ✓ Stage 6 complete: Render dictionary ready for interface subsystem")
     

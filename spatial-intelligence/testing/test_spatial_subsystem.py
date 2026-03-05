@@ -33,7 +33,7 @@ from pipeline.ground_plane import segment_and_filter
 from pipeline.hazard_detection import detect_positive_hazards, detect_negative_hazards
 from pipeline.classification import classify_hazards
 from pipeline.manager import process_frame
-from pipeline.differential_analysis import CalibrationBaseline
+# CalibrationBaseline removed — tests now use baseline_z (float)
 
 
 # =============================================================================
@@ -477,12 +477,11 @@ class TestClassificationOutput:
         pebbles = generator.pebbles(num_clusters=5, max_size=0.04, points_per_cluster=10)
         pcd = generator.combine(ground, pebbles)
         
-        # Build a calibration baseline from the ground (no pebbles)
-        baseline = CalibrationBaseline()
-        baseline.calibrate(generator.flat_ground(num_points=800), config)
+        # Use the known ground Z as baseline
+        baseline_z = generator.ground_z  # -2.0 m
 
         # Run full pipeline with baseline
-        render_dict = process_frame(pcd, config, parallel=False, verbose=False, baseline=baseline)
+        render_dict = process_frame(pcd, config, parallel=False, verbose=False, baseline_z=baseline_z)
         
         # Check that no rock hazards are reported (pebbles are too small)
         num_rocks = render_dict['hazard_summary']['num_rock_hazards']
@@ -568,12 +567,11 @@ class TestIntegration:
         # Generate only flat ground (no rocks)
         pcd = generator.flat_ground(num_points=1000, noise_stddev=0.001)
         
-        # Build a baseline from the same ground so ΔZ ≈ 0 for all points
-        baseline = CalibrationBaseline()
-        baseline.calibrate(generator.flat_ground(num_points=1000, noise_stddev=0.001), config)
+        # Use the known ground Z as baseline (ΔZ ≈ 0 for all points)
+        baseline_z = generator.ground_z  # -2.0 m
 
         # Should not crash
-        render_dict = process_frame(pcd, config, parallel=False, verbose=False, baseline=baseline)
+        render_dict = process_frame(pcd, config, parallel=False, verbose=False, baseline_z=baseline_z)
         
         assert render_dict['hazard_summary']['num_rock_hazards'] == 0
     

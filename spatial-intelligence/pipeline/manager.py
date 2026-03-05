@@ -1,15 +1,14 @@
 import queue
 import threading
 import numpy as np
+import open3d as o3d
 from pipeline.coordinate_transform import radar_to_world
 from pipeline.differential_analysis import (
-    CalibrationBaseline,
-    differential_segment_and_filter,
-    cluster_negative_hazards,
-    cluster_cold_regions,
+    identify_ground_cluster,
+    segment_by_plane,
 )
 from pipeline.hazard_detection import run_dbscan
-from pipeline.classification import classify_hazards
+from pipeline.classification import classify_hazards_v2
 from pipeline.rendering import generate_render_dict, generate_dbscan_only_render_dict
 
 
@@ -71,133 +70,142 @@ def process_frame_dbscan_only(pcd_frame, config, verbose=True):
     return render_dict
 
 
-def process_frame(pcd_frame, config, parallel=True, verbose=True, baseline=None):
-    """
-    Execute the complete hazard detection pipeline on a single frame.
-    
-    Uses differential analysis against a calibration baseline.
-    When no baseline is provided the pipeline runs DBSCAN-only and sets
-    ``calibration_required=True`` in the render_dict so the interface
-    can warn the operator.
-    
+def process_frame(pcd_frame, config, parallel=True, verbose=True, baseline_z=None):
+    """Execute the complete hazard detection pipeline on a single frame.
+
+    When a ``baseline_z`` is provided the pipeline identifies the ground
+    cluster, separates non-ground points above/below the baseline plane,
+    runs parallel DBSCAN on each subset, and classifies the results.
+
+    When ``baseline_z is None`` the pipeline falls back to DBSCAN-only mode
+    and sets ``calibration_required=True`` in the render dict.
+
     Args:
-        pcd_frame: Open3D PointCloud to process
-        config: Configuration dictionary
-        parallel: Use parallel execution for Stages 3 & 4 (default: True)
-        verbose: Print detailed pipeline output (default: True)
-        baseline: CalibrationBaseline instance; if None, runs without
-                  differential analysis and flags calibration_required.
-    
+        pcd_frame: Open3D PointCloud to process.
+        config: Configuration dictionary.
+        parallel: Run positive/negative DBSCAN in parallel (default: True).
+        verbose: Print detailed pipeline output (default: True).
+        baseline_z: Calibrated Baseline Plane Z (float), or None.
+
     Returns:
-        dict: render_dict with all visualization data and hazard metadata.
+        dict: render_dict with all visualisation data and hazard metadata.
               Includes ``calibration_required`` (bool).
     """
 
     # Stage 0: Radar-to-world coordinate transform (ADR-018)
-    # Converts radar-native axes to pipeline world frame (X=lateral, Y=forward, Z=up).
-    # No-op when sensor.orientation is "standard" (test data / simulation).
     pcd_frame = radar_to_world(pcd_frame, config)
     pcd_frame = _downsample_if_needed(pcd_frame, config)
 
-    # If uncalibrated (no baseline), run DBSCAN-only and flag calibration_required
-    if baseline is None:
+    # If uncalibrated, run DBSCAN-only and flag calibration_required
+    if baseline_z is None:
         if verbose:
-            print("[process_frame] ⚠ No calibration baseline — running without differential analysis")
+            print("[process_frame] ⚠ No calibration baseline — running DBSCAN-only")
         render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=verbose)
         render_dict['calibration_required'] = True
         return render_dict
-    
+
     if verbose:
         print("\n" + "="*60)
-        print(f"STARTING PIPELINE EXECUTION {'(Parallel Mode)' if parallel else '(Sequential Mode)'}")
+        print(f"STARTING PIPELINE EXECUTION {'(Parallel)' if parallel else '(Sequential)'}")
+        print(f"  Baseline Z = {baseline_z:.4f} m")
         print("="*60)
-    
-    # Stage 1 & 2: Differential segmentation against calibration baseline
-    positive_PC, negative_candidate_PC, cold_cells, reliability_warning = \
-        differential_segment_and_filter(pcd_frame, baseline, config, verbose=verbose)
-    
+
+    # Stage 1: DBSCAN on full cloud
+    all_clusters, all_noise = run_dbscan(pcd_frame, config, verbose=verbose)
+
+    # Stage 2: Identify the ground cluster (closest centroid-Z to baseline)
+    ground_PC, non_ground_clusters = identify_ground_cluster(all_clusters, baseline_z)
+
+    # Collect non-ground points (remaining cluster points + noise)
+    non_ground_arrays = []
+    non_ground_colors = []
+    for c in non_ground_clusters:
+        pts = np.asarray(c.points)
+        if len(pts) > 0:
+            non_ground_arrays.append(pts)
+            clr = np.asarray(c.colors)
+            if clr.shape[0] == pts.shape[0]:
+                non_ground_colors.append(clr)
+    noise_pts = np.asarray(all_noise.points)
+    if len(noise_pts) > 0:
+        non_ground_arrays.append(noise_pts)
+        noise_clr = np.asarray(all_noise.colors)
+        if noise_clr.shape[0] == noise_pts.shape[0]:
+            non_ground_colors.append(noise_clr)
+
+    non_ground_PC = o3d.geometry.PointCloud()
+    if non_ground_arrays:
+        merged_pts = np.vstack(non_ground_arrays)
+        non_ground_PC.points = o3d.utility.Vector3dVector(merged_pts)
+        if non_ground_colors and sum(len(c) for c in non_ground_colors) == len(merged_pts):
+            non_ground_PC.colors = o3d.utility.Vector3dVector(np.vstack(non_ground_colors))
+
+    # Stage 3: Split non-ground points above/below baseline plane
+    positive_PC, negative_PC = segment_by_plane(non_ground_PC, baseline_z)
+
+    if verbose:
+        print(f"  Ground cluster: {len(ground_PC.points)} pts")
+        print(f"  Non-ground: {len(non_ground_PC.points)} pts "
+              f"(+{len(positive_PC.points)} / -{len(negative_PC.points)})")
+
+    # Stage 4: Parallel DBSCAN on positive and negative subsets
     if parallel:
-        # Parallel execution of Stages 3 & 4
         results_queue = queue.Queue()
-        
-        def worker_stage3():
-            """Worker thread for Stage 3: Positive hazard detection"""
-            try:
-                cluster_list, noise_PC = run_dbscan(positive_PC, config, verbose=verbose)
-                results_queue.put(('stage3', cluster_list, noise_PC, None))
-            except Exception as e:
-                results_queue.put(('stage3', None, None, e))
-        
-        def worker_stage4_alt_a():
-            """Worker thread for Stage 4 Alt A: Negative-Z DBSCAN clustering"""
-            try:
-                alt_a_bboxes = cluster_negative_hazards(negative_candidate_PC, config, verbose=verbose)
-                results_queue.put(('stage4a', alt_a_bboxes, None, None))
-            except Exception as e:
-                results_queue.put(('stage4a', None, None, e))
 
-        def worker_stage4_alt_b():
-            """Worker thread for Stage 4 Alt B: Cold-region connected components"""
+        def _worker_positive():
             try:
-                alt_b_bboxes = cluster_cold_regions(cold_cells, baseline, config, verbose=verbose)
-                results_queue.put(('stage4b', alt_b_bboxes, None, None))
+                cl, ns = run_dbscan(positive_PC, config, verbose=verbose)
+                results_queue.put(('pos', cl, ns, None))
             except Exception as e:
-                results_queue.put(('stage4b', None, None, e))
-        
-        # Launch parallel worker threads
-        t3 = threading.Thread(target=worker_stage3, name="Stage3-PositiveHazards")
-        t4a = threading.Thread(target=worker_stage4_alt_a, name="Stage4-AltA-NegativeZ")
-        t4b = threading.Thread(target=worker_stage4_alt_b, name="Stage4-AltB-ColdRegions")
-        
-        t3.start()
-        t4a.start()
-        t4b.start()
-        
-        # Collect results from all threads
+                results_queue.put(('pos', None, None, e))
+
+        def _worker_negative():
+            try:
+                cl, ns = run_dbscan(negative_PC, config, verbose=verbose)
+                results_queue.put(('neg', cl, ns, None))
+            except Exception as e:
+                results_queue.put(('neg', None, None, e))
+
+        t_pos = threading.Thread(target=_worker_positive, name="DBSCAN-Positive")
+        t_neg = threading.Thread(target=_worker_negative, name="DBSCAN-Negative")
+        t_pos.start()
+        t_neg.start()
+
         results = {}
-        for _ in range(3):
-            stage_id, data1, data2, error = results_queue.get()
-            if error:
-                raise error
-            results[stage_id] = (data1, data2)
-        
-        # Wait for threads to complete
-        t3.join()
-        t4a.join()
-        t4b.join()
-        
-        # Unpack results
-        cluster_list, noise_PC = results['stage3']
-        alt_a_bboxes = results['stage4a'][0]
-        alt_b_bboxes = results['stage4b'][0]
-        
+        for _ in range(2):
+            tag, cl, ns, err = results_queue.get()
+            if err:
+                raise err
+            results[tag] = (cl, ns)
+
+        t_pos.join()
+        t_neg.join()
+
+        rock_clusters = results['pos'][0]
+        crater_clusters = results['neg'][0]
     else:
-        # Sequential execution (backward compatible)
-        # Stage 3: Positive hazard detection (DBSCAN clustering)
-        cluster_list, noise_PC = run_dbscan(positive_PC, config, verbose=verbose)
-        
-        # Stage 4 Alt A: Negative-Z DBSCAN clustering
-        alt_a_bboxes = cluster_negative_hazards(negative_candidate_PC, config, verbose=verbose)
+        rock_clusters, _ = run_dbscan(positive_PC, config, verbose=verbose)
+        crater_clusters, _ = run_dbscan(negative_PC, config, verbose=verbose)
 
-        # Stage 4 Alt B: Cold-region connected-component labelling
-        alt_b_bboxes = cluster_cold_regions(cold_cells, baseline, config, verbose=verbose)
+    # Stage 5: Classification
+    bbox_list, hazard_summary = classify_hazards_v2(
+        rock_clusters, crater_clusters, ground_PC, baseline_z, config, verbose=verbose)
 
-    # Merge crater bboxes from Alt A and Alt B
-    merged_crater_bboxes = alt_a_bboxes + alt_b_bboxes
-    
-    # Stage 5: Hazard classification
-    bbox_list, hazard_summary = classify_hazards(cluster_list, merged_crater_bboxes, config, verbose=verbose)
-    
-    # Stage 6: Prepare render dictionary for visualization
-    render_dict = generate_render_dict(noise_PC, bbox_list, hazard_summary,
-                                       reliability_warning, verbose=verbose,
-                                       cluster_list=cluster_list,
-                                       negative_PC=negative_candidate_PC)
+    # Stage 6: Render dictionary
+    render_dict = generate_render_dict(
+        o3d.geometry.PointCloud(),  # noise handled separately
+        bbox_list, hazard_summary,
+        reliability_warning=False, verbose=verbose,
+        cluster_list=rock_clusters,
+        negative_PC=negative_PC,
+        ground_PC=ground_PC,
+        baseline_z=baseline_z,
+    )
     render_dict['calibration_required'] = False
-    
+
     if verbose:
         print("\n" + "="*60)
         print("PIPELINE EXECUTION COMPLETE")
         print("="*60)
-    
+
     return render_dict
