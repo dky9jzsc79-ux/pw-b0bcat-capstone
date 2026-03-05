@@ -8,7 +8,7 @@ from pipeline.differential_analysis import (
     cluster_negative_hazards,
     cluster_cold_regions,
 )
-from pipeline.hazard_detection import detect_positive_hazards
+from pipeline.hazard_detection import run_dbscan
 from pipeline.classification import classify_hazards
 from pipeline.rendering import generate_render_dict, generate_dbscan_only_render_dict
 
@@ -57,7 +57,7 @@ def process_frame_dbscan_only(pcd_frame, config, verbose=True):
         print("="*60)
 
     # Stage 3 only: DBSCAN clustering on the entire point cloud
-    cluster_list, noise_PC = detect_positive_hazards(pcd_frame, config, verbose=verbose)
+    cluster_list, noise_PC = run_dbscan(pcd_frame, config, verbose=verbose)
 
     # Stage 6: Render dictionary (no ground plane / no negative hazards)
     render_dict = generate_dbscan_only_render_dict(
@@ -123,7 +123,7 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True, baseline=None)
         def worker_stage3():
             """Worker thread for Stage 3: Positive hazard detection"""
             try:
-                cluster_list, noise_PC = detect_positive_hazards(positive_PC, config, verbose=verbose)
+                cluster_list, noise_PC = run_dbscan(positive_PC, config, verbose=verbose)
                 results_queue.put(('stage3', cluster_list, noise_PC, None))
             except Exception as e:
                 results_queue.put(('stage3', None, None, e))
@@ -174,7 +174,7 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True, baseline=None)
     else:
         # Sequential execution (backward compatible)
         # Stage 3: Positive hazard detection (DBSCAN clustering)
-        cluster_list, noise_PC = detect_positive_hazards(positive_PC, config, verbose=verbose)
+        cluster_list, noise_PC = run_dbscan(positive_PC, config, verbose=verbose)
         
         # Stage 4 Alt A: Negative-Z DBSCAN clustering
         alt_a_bboxes = cluster_negative_hazards(negative_candidate_PC, config, verbose=verbose)

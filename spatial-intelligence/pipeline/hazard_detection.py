@@ -16,25 +16,25 @@ import open3d as o3d
 from scipy.ndimage import grey_dilation
 
 
-def detect_positive_hazards(positive_points_PC, config, verbose=True):
-    """
-    Execute Stage 3: Positive Hazard Detection (DBSCAN clustering).
-    
-    Clusters above-ground points to identify potential rock hazards.
-    
+def run_dbscan(pcd, config, verbose=True):
+    """Run DBSCAN clustering on an Open3D PointCloud.
+
+    General-purpose clustering primitive used by the pipeline manager
+    for any point cloud (full scene, positive subset, or negative subset).
+
     Args:
-        positive_points_PC: Open3D PointCloud of points above ground plane
-        config: Configuration dictionary with 'dbscan' section
-        verbose: If True, print detailed progress information
-    
+        pcd: Open3D PointCloud to cluster.
+        config: Configuration dictionary with 'dbscan' section.
+        verbose: If True, print detailed progress information.
+
     Returns:
-        tuple: (positive_cluster_list, noise_PC)
-            - positive_cluster_list: List of Open3D PointCloud objects (one per cluster)
+        tuple: (cluster_list, noise_PC)
+            - cluster_list: List of Open3D PointCloud objects (one per cluster)
             - noise_PC: Open3D PointCloud of noise points (label -1)
     """
     
     if verbose:
-        print(f"\nStage 3: Positive Hazard Detection")
+        print(f"\nDBSCAN Clustering")
     
     # Extract DBSCAN parameters from config
     eps = config['dbscan']['eps']
@@ -42,10 +42,10 @@ def detect_positive_hazards(positive_points_PC, config, verbose=True):
     
     if verbose:
         print(f"  DBSCAN parameters: eps={eps}, min_points={min_points}")
-        print(f"  Positive points to cluster: {len(positive_points_PC.points)}")
+        print(f"  Points to cluster: {len(pcd.points)}")
     
-    # Run DBSCAN clustering on positive points
-    labels_array = np.array(positive_points_PC.cluster_dbscan(
+    # Run DBSCAN clustering
+    labels_array = np.array(pcd.cluster_dbscan(
         eps=eps,
         min_points=min_points,
         print_progress=False
@@ -60,7 +60,7 @@ def detect_positive_hazards(positive_points_PC, config, verbose=True):
         print(f"  Number of noise points: {num_noise}")
     
     # Post-DBSCAN cluster grouping
-    positive_cluster_list = []
+    cluster_list = []
     noise_PC = o3d.geometry.PointCloud()
     
     # Group points by label
@@ -70,21 +70,25 @@ def detect_positive_hazards(positive_points_PC, config, verbose=True):
         if label_id == -1:
             # Noise points
             if len(indices) > 0:
-                noise_PC = positive_points_PC.select_by_index(indices.tolist())
+                noise_PC = pcd.select_by_index(indices.tolist())
                 if verbose:
                     print(f"  Noise: {len(noise_PC.points)} points")
         else:
             # Cluster points
             if len(indices) > 0:
-                cluster_pc = positive_points_PC.select_by_index(indices.tolist())
-                positive_cluster_list.append(cluster_pc)
+                cluster_pc = pcd.select_by_index(indices.tolist())
+                cluster_list.append(cluster_pc)
                 if verbose:
                     print(f"  Cluster {label_id}: {len(cluster_pc.points)} points")
     
     if verbose:
-        print(f"  ✓ Stage 3 complete: Found {num_clusters} cluster(s) with {num_noise} noise point(s)")
+        print(f"  ✓ DBSCAN complete: {num_clusters} cluster(s), {num_noise} noise point(s)")
     
-    return positive_cluster_list, noise_PC
+    return cluster_list, noise_PC
+
+
+# Backward-compatible alias (deprecated — use run_dbscan directly)
+detect_positive_hazards = run_dbscan
 
 
 def detect_negative_hazards(ground_PC, negative_points_PC, plane_equation, config, verbose=True):
