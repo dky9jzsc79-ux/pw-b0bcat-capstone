@@ -217,8 +217,9 @@ class StreamingIntegratedGUI:
         cal_group.pack(fill=tk.X, padx=10, pady=10)
 
         # Status indicator
-        has_baseline = bool(self.calibration_state.get('baseline'))
-        status_text = "✓ Baseline loaded" if has_baseline else "⚠ No baseline"
+        bz = self.calibration_state.get('baseline_z')
+        has_baseline = bz is not None
+        status_text = f"✓ Baseline Z = {bz:.3f} m" if has_baseline else "⚠ No baseline"
         status_color = '#006600' if has_baseline else '#cc3300'
         self.cal_status_label = ttk.Label(
             cal_group, text=status_text,
@@ -268,8 +269,9 @@ class StreamingIntegratedGUI:
             self.cal_status_label.config(text=f"⏳ Collecting {n}/{total}...", foreground='#cc6600')
             self.cal_message_label.config(text=cs.get('message', ''))
             self.calibrate_button.config(state=tk.DISABLED)
-        elif cs.get('baseline') is not None:
-            self.cal_status_label.config(text="✓ Baseline active", foreground='#006600')
+        elif cs.get('baseline_z') is not None:
+            bz = cs['baseline_z']
+            self.cal_status_label.config(text=f"✓ Baseline Z = {bz:.3f} m", foreground='#006600')
             self.cal_message_label.config(text=cs.get('message', ''))
             self.calibrate_button.config(state=tk.NORMAL, text="▶ Re-Calibrate")
         else:
