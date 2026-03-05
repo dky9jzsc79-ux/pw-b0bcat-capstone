@@ -6,14 +6,10 @@ Stage 5 of the PointCloud processing pipeline.
 Detection Thresholds (TDC-86 spec):
 - All spatial values in meters (1.0 = 1 meter)
 - Minimum hazard size: 20cm (0.20m)
-
-In Phase 2 (differential analysis) crater bounding boxes arrive pre-computed
-from Alt A (negative-Z DBSCAN) and Alt B (cold-region connected components).
-This module now focuses on rock classification from positive clusters and
-merging all hazard bounding boxes into a single list.
 """
 
 import numpy as np
+import open3d as o3d
 
 
 def classify_hazards(positive_cluster_list, crater_bboxes, config, verbose=True):
@@ -122,4 +118,146 @@ def classify_hazards(positive_cluster_list, crater_bboxes, config, verbose=True)
         print(f"    - Crater hazards: {num_crater_hazards}")
         print(f"    - Rock hazards: {len(rock_clusters)}")
     
+    return bounding_box_list, hazard_summary
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+def _clusters_to_bboxes(cluster_list, bbox_type, color, min_hazard_size, verbose=True):
+    """Convert DBSCAN cluster PCs to AABB bbox dicts, applying size filter.
+
+    Args:
+        cluster_list: List of Open3D PointCloud objects.
+        bbox_type: ``'rock'`` or ``'crater'``.
+        color: ``[r, g, b]`` list for rendering.
+        min_hazard_size: Minimum extent in XY or Z to keep (metres).
+        verbose: Print per-cluster status.
+
+    Returns:
+        list[dict]: Bbox dicts that survived the size filter.
+    """
+    bboxes = []
+    for idx, cluster_pc in enumerate(cluster_list):
+        pts = np.asarray(cluster_pc.points)
+        if len(pts) == 0:
+            continue
+        bbox = cluster_pc.get_axis_aligned_bounding_box()
+        extent = bbox.get_extent()
+
+        if bbox_type == 'rock':
+            passes = extent[2] > min_hazard_size and max(extent[0], extent[1]) > min_hazard_size
+        else:  # crater
+            passes = max(extent[0], extent[1]) > min_hazard_size
+
+        if not passes:
+            if verbose:
+                print(f"    {bbox_type} cluster {idx}: FILTERED (< {min_hazard_size}m)")
+            continue
+
+        min_bound = np.asarray(bbox.get_min_bound())
+        max_bound = np.asarray(bbox.get_max_bound())
+        center = np.asarray(bbox.get_center())
+        bboxes.append({
+            'type': bbox_type,
+            'min_bound': min_bound.tolist(),
+            'max_bound': max_bound.tolist(),
+            'center': center.tolist(),
+            'extent': extent.tolist(),
+            'volume': float(np.prod(extent)),
+            'color': list(color),
+            'track_id': None,
+        })
+        if verbose:
+            print(f"    {bbox_type} cluster {idx}: "
+                  f"{extent[0]:.2f}×{extent[1]:.2f}×{extent[2]:.2f}m")
+    return bboxes
+
+
+def _ground_bbox(ground_cluster_PC):
+    """Build a blue AABB dict for the ground cluster.
+
+    Returns None if the cluster is empty.
+    """
+    pts = np.asarray(ground_cluster_PC.points)
+    if len(pts) == 0:
+        return None
+    bbox = ground_cluster_PC.get_axis_aligned_bounding_box()
+    min_bound = np.asarray(bbox.get_min_bound())
+    max_bound = np.asarray(bbox.get_max_bound())
+    center = np.asarray(bbox.get_center())
+    extent = bbox.get_extent()
+    return {
+        'type': 'ground',
+        'min_bound': min_bound.tolist(),
+        'max_bound': max_bound.tolist(),
+        'center': center.tolist(),
+        'extent': extent.tolist(),
+        'volume': float(np.prod(extent)),
+        'color': [0.0, 0.4, 1.0],
+        'track_id': None,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Phase 3 classify (new API — coexists with legacy classify_hazards above)
+# ---------------------------------------------------------------------------
+
+def classify_hazards_v2(rock_cluster_list, crater_cluster_list,
+                        ground_cluster_PC, baseline_z, config, verbose=True):
+    """Classify DBSCAN clusters into Rock, Crater, and Ground bounding boxes.
+
+    This replaces the legacy ``classify_hazards()`` once the manager pipeline
+    is rewired in Commit 4.
+
+    Args:
+        rock_cluster_list: Open3D PCs from DBSCAN on above-plane points.
+        crater_cluster_list: Open3D PCs from DBSCAN on below-plane points.
+        ground_cluster_PC: Open3D PC of the identified ground cluster.
+        baseline_z: The calibrated Baseline Plane Z (float).
+        config: Pipeline config dict (uses ``thresholds.min_hazard_size``).
+        verbose: Print status.
+
+    Returns:
+        tuple: ``(bounding_box_list, hazard_summary)``
+    """
+    if verbose:
+        print(f"\nStage 5: Hazard Classification (v2)")
+
+    min_hazard_size = config.get('thresholds', {}).get('min_hazard_size', 0.20)
+
+    # Rocks (red)
+    rock_bboxes = _clusters_to_bboxes(
+        rock_cluster_list, 'rock', [1.0, 0.0, 0.0], min_hazard_size, verbose)
+
+    # Craters (orange)
+    crater_bboxes = _clusters_to_bboxes(
+        crater_cluster_list, 'crater', [1.0, 0.5, 0.0], min_hazard_size, verbose)
+
+    # Ground (blue) — no size filter
+    g_bbox = _ground_bbox(ground_cluster_PC)
+
+    bounding_box_list = []
+    if g_bbox is not None:
+        bounding_box_list.append(g_bbox)
+    bounding_box_list.extend(rock_bboxes)
+    bounding_box_list.extend(crater_bboxes)
+
+    num_rocks = len(rock_bboxes)
+    num_craters = len(crater_bboxes)
+    hazard_summary = {
+        'slope_hazard': False,
+        'slope_angle_deg': 0.0,
+        'crater_detected': num_craters > 0,
+        'num_crater_hazards': num_craters,
+        'num_rock_hazards': num_rocks,
+        'total_hazards': num_rocks + num_craters,
+    }
+
+    if verbose:
+        print(f"  ✓ Stage 5 complete: {hazard_summary['total_hazards']} hazards")
+        print(f"    Rocks: {num_rocks}, Craters: {num_craters}, "
+              f"Ground: {'yes' if g_bbox else 'no'}")
+
     return bounding_box_list, hazard_summary
