@@ -215,13 +215,7 @@ Examples:
     parser.add_argument(
         '--calibrate',
         action='store_true',
-        help='Capture frames and build a calibration baseline for differential analysis, then exit'
-    )
-    parser.add_argument(
-        '--calibration-frames',
-        type=int,
-        default=None,
-        help='Number of frames to capture for calibration (default: from config differential.calibration_frames)'
+        help='(Deprecated) Calibration is now done via the GUI "Calibrate Now" button'
     )
     
     args = parser.parse_args()
@@ -294,88 +288,12 @@ Examples:
     print("PointCloud Hazard Detection Pipeline")
     print("="*60)
 
-    # ---- Calibration mode ------------------------------------------------
+    # ---- Calibration mode (deprecated) ------------------------------------
     if args.calibrate:
-        try:
-            import datetime
-            from pipeline.config_loader import load_config as _load_cfg
-            from pipeline.coordinate_transform import radar_to_world
-
-            config = _load_cfg()
-            diff_cfg = config.get('differential', {})
-            n_frames = args.calibration_frames or diff_cfg.get('calibration_frames', 10)
-            print(f"\n[Calibrate] Capturing {n_frames} frames for baseline...")
-
-            # Determine data source (live, replay, or simulated)
-            if live_producer is not None:
-                from queue import Queue
-                import threading
-                data_q = Queue(maxsize=50)
-                stop_ev = threading.Event()
-                t = threading.Thread(
-                    target=live_producer.run_threaded,
-                    args=(data_q, n_frames, stop_ev),
-                    daemon=True,
-                )
-                t.start()
-                captured = []
-                while len(captured) < n_frames and not stop_ev.is_set():
-                    try:
-                        pcd = data_q.get(timeout=5.0)
-                        pcd = radar_to_world(pcd, config)
-                        captured.append(pcd)
-                        print(f"  captured frame {len(captured)}/{n_frames}")
-                    except Exception:
-                        break
-                stop_ev.set()
-                live_producer.stop()
-            else:
-                # Simulated data
-                test_data_path = Path(__file__).parent / 'golden_test_data.pcd'
-                if not test_data_path.exists():
-                    test_data_path = Path(__file__).parent / 'pipeline' / 'golden_test_data.pcd'
-                if not test_data_path.exists():
-                    print("❌ ERROR: No data source for calibration (provide --live or --replay, or ensure golden_test_data.pcd exists)")
-                    return 1
-                pcd = o3d.io.read_point_cloud(str(test_data_path))
-                pcd = radar_to_world(pcd, config)
-                captured = [pcd] * n_frames
-                print(f"  Using simulated data ({test_data_path.name}) × {n_frames}")
-
-            if len(captured) == 0:
-                print("❌ ERROR: No frames captured for calibration")
-                return 1
-
-            from pipeline.differential_analysis import CalibrationBaseline
-            baseline = CalibrationBaseline()
-            baseline.calibrate_from_frames(captured, config)
-
-            ts = datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
-            cal_dir = _PROJECT_ROOT / "calibration"
-            cal_dir.mkdir(exist_ok=True)
-            save_path = cal_dir / f"{ts}.npz"
-            baseline.save(str(save_path))
-
-            # Write baseline_path into Parameters.json (never Defaults.json)
-            rel_path = str(save_path.relative_to(_PROJECT_ROOT))
-            params_path = _PROJECT_ROOT / "Parameters.json"
-            import json as _json
-            with open(params_path, 'r') as f:
-                params = _json.load(f)
-            params.setdefault('differential', {})['baseline_path'] = rel_path
-            import time as _time
-            params['updated_unix_s'] = _time.time()
-            with open(params_path, 'w') as f:
-                _json.dump(params, f, indent=2)
-
-            print(f"\n✓ Calibration baseline saved to: {save_path}")
-            print(f"✓ Parameters.json updated: differential.baseline_path = \"{rel_path}\"")
-            return 0
-
-        except Exception as e:
-            print(f"❌ Calibration error: {e}")
-            traceback.print_exc()
-            return 1
+        print("\n⚠  --calibrate is deprecated.")
+        print("   Calibration is now done via the GUI 'Calibrate Now' button")
+        print("   (run with --continuous-gui).")
+        return 1
     
     # Test visualizer mode - launches GUI with generated test landscapes
     if args.test_viz:
@@ -475,23 +393,10 @@ Examples:
             traceback.print_exc()
             return 1
     
-    # Single-frame processing mode
+    # Single-frame processing mode (no calibration in single-frame mode)
     print("\nLoading configuration...")
     config = load_config()
     print("✓ Configuration loaded")
-    
-    # Load calibration baseline from config (if available)
-    from pipeline.differential_analysis import CalibrationBaseline as _CB
-    baseline = None
-    diff_cfg = config.get('differential', {})
-    bp = diff_cfg.get('baseline_path', '')
-    if bp:
-        bp_path = Path(bp) if Path(bp).is_absolute() else _PROJECT_ROOT / bp
-        if bp_path.exists():
-            baseline = _CB.load(str(bp_path))
-            print(f"✓ Calibration baseline loaded from {bp_path}")
-        else:
-            print(f"⚠ Calibration baseline not found at {bp_path}")
     
     print("\nLoading test data...")
     pcd_frame = o3d.io.read_point_cloud(str(test_data_path))
@@ -503,7 +408,7 @@ Examples:
         if args.dbscan_only:
             render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=True)
         else:
-            render_dict = process_frame(pcd_frame, config, parallel=parallel, baseline=baseline)
+            render_dict = process_frame(pcd_frame, config, parallel=parallel)
         
         # Display summary
         print("\n" + "="*60)
