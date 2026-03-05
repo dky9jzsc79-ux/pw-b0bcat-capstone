@@ -31,9 +31,7 @@ from testing.test_data_gen import PointCloudGenerator
 # Import pipeline modules
 from pipeline.ground_plane import segment_and_filter
 from pipeline.hazard_detection import detect_positive_hazards, detect_negative_hazards
-from pipeline.classification import classify_hazards
 from pipeline.manager import process_frame
-# CalibrationBaseline removed — tests now use baseline_z (float)
 
 
 # =============================================================================
