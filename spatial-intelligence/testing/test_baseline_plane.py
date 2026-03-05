@@ -4,7 +4,7 @@ Tests for the Phase 3 baseline-plane functions in differential_analysis.py.
 Covers:
 - capture_ground_z: Y-filter, mean-Z computation, ground bbox output
 - build_baseline_z: averaging, empty input
-- identify_ground_cluster: closest-centroid selection, empty input
+
 - segment_by_plane: above/below split, empty input, color preservation
 """
 
@@ -20,7 +20,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from pipeline.differential_analysis import (
     capture_ground_z,
     build_baseline_z,
-    identify_ground_cluster,
     segment_by_plane,
 )
 
@@ -115,35 +114,6 @@ class TestBuildBaselineZ:
     def test_empty_raises(self):
         with pytest.raises(ValueError, match="empty"):
             build_baseline_z([])
-
-
-# ===========================================================================
-# identify_ground_cluster
-# ===========================================================================
-
-class TestIdentifyGroundCluster:
-    """Tests for identify_ground_cluster()."""
-
-    def test_selects_closest_to_baseline(self):
-        """Three clusters at Z≈-2, Z≈0, Z≈2. Baseline at -2 → first selected."""
-        c_low = _make_pcd([[0, 0, -2.0], [0, 0, -2.1]])
-        c_mid = _make_pcd([[0, 0, 0.0], [0, 0, 0.1]])
-        c_high = _make_pcd([[0, 0, 2.0], [0, 0, 2.1]])
-        ground, remaining = identify_ground_cluster([c_low, c_mid, c_high], -2.0)
-        assert len(ground.points) == 2
-        assert np.asarray(ground.points)[:, 2].mean() == pytest.approx(-2.05, abs=0.01)
-        assert len(remaining) == 2
-
-    def test_empty_cluster_list(self):
-        ground, remaining = identify_ground_cluster([], -2.0)
-        assert len(ground.points) == 0
-        assert remaining == []
-
-    def test_single_cluster(self):
-        c = _make_pcd([[0, 0, -1.5]])
-        ground, remaining = identify_ground_cluster([c], -2.0)
-        assert len(ground.points) == 1
-        assert remaining == []
 
 
 # ===========================================================================

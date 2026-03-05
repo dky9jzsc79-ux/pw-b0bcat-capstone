@@ -15,7 +15,7 @@ import open3d as o3d
 
 def generate_render_dict(noise_PC, bounding_box_list, hazard_summary,
                         reliability_warning=False, verbose=True, cluster_list=None,
-                        negative_PC=None, ground_PC=None, baseline_z=None):
+                        negative_PC=None, baseline_z=None):
     """
     Execute Stage 6: Output Generation.
     
@@ -30,7 +30,6 @@ def generate_render_dict(noise_PC, bounding_box_list, hazard_summary,
         verbose: Print detailed output (default: True)
         cluster_list: List of Open3D PointClouds for rock clusters (optional)
         negative_PC: Open3D PointCloud of negative points below baseline (optional)
-        ground_PC: Open3D PointCloud of the ground cluster (optional)
         baseline_z: Calibrated Baseline Plane Z (float, optional)
     
     Returns:
@@ -42,14 +41,9 @@ def generate_render_dict(noise_PC, bounding_box_list, hazard_summary,
     
     render_dict = {}
     
-    # 1. Ground cluster points (blue when calibrated, empty otherwise)
-    if ground_PC is not None and len(ground_PC.points) > 0:
-        ground_pts = np.asarray(ground_PC.points)
-        render_dict['ground_points'] = ground_pts
-        render_dict['ground_colors'] = np.tile([0.0, 0.4, 1.0], (len(ground_pts), 1))
-    else:
-        render_dict['ground_points'] = np.empty((0, 3))
-        render_dict['ground_colors'] = np.empty((0, 3))
+    # 1. Ground points placeholder (no dedicated ground cluster)
+    render_dict['ground_points'] = np.empty((0, 3))
+    render_dict['ground_colors'] = np.empty((0, 3))
     
     # 2. Noise/Hazard points - combine DBSCAN noise + cluster points + negative points
     all_noise_points = [np.asarray(noise_PC.points)] if len(noise_PC.points) > 0 else []
@@ -118,8 +112,7 @@ def generate_render_dict(noise_PC, bounding_box_list, hazard_summary,
     if verbose:
         print(f"\n  === RENDER DICTIONARY ASSEMBLED ===")
         print(f"  Contents:")
-        ground_label = f"{len(render_dict['ground_points'])} pts (blue)" if ground_PC else "empty"
-        print(f"    - ground_points: {ground_label}")
+        print(f"    - ground_points: empty (no ground cluster)")
         print(f"    - noise_points: {len(noise_points)} × 3 array")
         print(f"    - noise_colors: {len(noise_points)} × 3 array")
         print(f"    - bounding_boxes: {len(bounding_box_list)} boxes")

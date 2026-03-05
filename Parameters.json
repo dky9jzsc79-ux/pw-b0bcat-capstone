@@ -19,7 +19,7 @@
     "comment": "distance_threshold in meters"
   },
   "dbscan": {
-    "eps": 0.5,
+    "eps": 1.0131386861313867,
     "min_points": 3,
     "comment": "eps in meters - 50cm for sparse lunar-scale hazards (50pts on 5m crater)"
   },
@@ -40,8 +40,8 @@
   },
   "tracking": {
     "enabled": true,
-    "iou_threshold": 1.0,
-    "ema_alpha": 1.0,
+    "iou_threshold": 0.0364963503649635,
+    "ema_alpha": 0.4197080291970803,
     "max_coast_frames": 2,
     "comment": "IoU matching threshold for track association; alpha=1.0 disables smoothing"
   },
@@ -116,10 +116,10 @@
       "comment": "Initial camera viewing angle in degrees"
     }
   },
-  "updated_unix_s": 1772594929.462707,
+  "updated_unix_s": 1772743462.054445,
   "interface": {
     "dbscan": {
-      "epsilon_m": 0.5,
+      "epsilon_m": 1.0131386861313867,
       "min_points": 3
     },
     "ransac_distance_threshold_cm": 2.0

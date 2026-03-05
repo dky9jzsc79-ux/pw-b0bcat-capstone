@@ -8,10 +8,8 @@ baseline approach:
    single calibration frame (Y ≤ calibration_y_max filter).
 2. ``build_baseline_z`` — Average per-frame Z values into a single
    Baseline Plane Z.
-3. ``identify_ground_cluster`` — Select the DBSCAN cluster closest to
-   the baseline Z during live processing.
-4. ``segment_by_plane`` — Split non-ground points into positive
-   (above baseline) and negative (below baseline) sets.
+3. ``segment_by_plane`` — Split all points into positive
+   (above baseline → rocks) and negative (below baseline → craters).
 
 All spatial values are in meters (1.0 = 1 meter).
 """
@@ -96,41 +94,6 @@ def build_baseline_z(frame_z_values):
     if not vals:
         raise ValueError("frame_z_values is empty — need at least 1 frame")
     return float(np.mean(vals))
-
-
-def identify_ground_cluster(cluster_list, baseline_z):
-    """Select the DBSCAN cluster whose centroid Z is closest to *baseline_z*.
-
-    Args:
-        cluster_list: List of Open3D PointCloud objects (from ``run_dbscan``).
-        baseline_z: The calibrated Baseline Plane Z (float).
-
-    Returns:
-        tuple: ``(ground_cluster_PC, remaining_clusters)``
-            - ground_cluster_PC: Open3D PointCloud of the ground cluster.
-            - remaining_clusters: list of Open3D PointClouds (everything else).
-    """
-    if not cluster_list:
-        return o3d.geometry.PointCloud(), []
-
-    best_idx = None
-    best_dist = float('inf')
-    for idx, cluster_pc in enumerate(cluster_list):
-        pts = np.asarray(cluster_pc.points)
-        if pts.size == 0:
-            continue
-        centroid_z = float(pts[:, 2].mean())
-        dist = abs(centroid_z - baseline_z)
-        if dist < best_dist:
-            best_dist = dist
-            best_idx = idx
-
-    if best_idx is None:
-        return o3d.geometry.PointCloud(), []
-
-    ground_cluster = cluster_list[best_idx]
-    remaining = [c for i, c in enumerate(cluster_list) if i != best_idx]
-    return ground_cluster, remaining
 
 
 def segment_by_plane(points_PC, baseline_z):

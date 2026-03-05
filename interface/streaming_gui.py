@@ -573,6 +573,28 @@ class StreamingIntegratedGUI:
             for bbox in render_dict['bounding_boxes']:
                 self._draw_bbox(ax, bbox)
             
+            # Draw baseline ground plane as translucent blue surface
+            plane_eq = render_dict.get('plane_equation', {})
+            coeffs = plane_eq.get('coefficients', [0, 0, 1, 0])
+            baseline_z = -coeffs[3] if coeffs[2] != 0 else None
+            plane_color = render_dict.get('baseline_plane_color')
+            if baseline_z is not None and plane_color is not None:
+                import numpy as _np
+                sensor = self.config.get('sensor', {})
+                viz_cfg = self.config.get('visualization', {})
+                axes_lim = viz_cfg.get('axes_limits', {})
+                max_r = sensor.get('max_range_m', 30.0)
+                x_lo = axes_lim.get('x_min', -max_r / 2)
+                x_hi = axes_lim.get('x_max',  max_r / 2)
+                y_lo = axes_lim.get('y_min', -max_r / 2)
+                y_hi = axes_lim.get('y_max',  max_r / 2)
+                xx, yy = _np.meshgrid([x_lo, x_hi], [y_lo, y_hi])
+                zz = _np.full_like(xx, baseline_z)
+                ax.plot_surface(xx, yy, zz,
+                                color=plane_color, alpha=0.15,
+                                edgecolor=plane_color, linewidth=0.5,
+                                label='Baseline Plane')
+            
             # Set labels based on view mode
             if self.view_mode == 'top_down':
                 ax.set_xlabel('X Lateral (m)')

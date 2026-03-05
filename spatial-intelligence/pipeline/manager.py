@@ -3,10 +3,7 @@ import threading
 import numpy as np
 import open3d as o3d
 from pipeline.coordinate_transform import radar_to_world
-from pipeline.differential_analysis import (
-    identify_ground_cluster,
-    segment_by_plane,
-)
+from pipeline.differential_analysis import segment_by_plane
 from pipeline.hazard_detection import run_dbscan
 from pipeline.classification import classify_hazards_v2
 from pipeline.rendering import generate_render_dict, generate_dbscan_only_render_dict
@@ -73,9 +70,9 @@ def process_frame_dbscan_only(pcd_frame, config, verbose=True):
 def process_frame(pcd_frame, config, parallel=True, verbose=True, baseline_z=None):
     """Execute the complete hazard detection pipeline on a single frame.
 
-    When a ``baseline_z`` is provided the pipeline identifies the ground
-    cluster, separates non-ground points above/below the baseline plane,
-    runs parallel DBSCAN on each subset, and classifies the results.
+    When a ``baseline_z`` is provided the pipeline splits all points
+    above/below the baseline plane, runs parallel DBSCAN on each subset,
+    and classifies the results as rocks (above) or craters (below).
 
     When ``baseline_z is None`` the pipeline falls back to DBSCAN-only mode
     and sets ``calibration_required=True`` in the render dict.
@@ -110,43 +107,13 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True, baseline_z=Non
         print(f"  Baseline Z = {baseline_z:.4f} m")
         print("="*60)
 
-    # Stage 1: DBSCAN on full cloud
-    all_clusters, all_noise = run_dbscan(pcd_frame, config, verbose=verbose)
-
-    # Stage 2: Identify the ground cluster (closest centroid-Z to baseline)
-    ground_PC, non_ground_clusters = identify_ground_cluster(all_clusters, baseline_z)
-
-    # Collect non-ground points (remaining cluster points + noise)
-    non_ground_arrays = []
-    non_ground_colors = []
-    for c in non_ground_clusters:
-        pts = np.asarray(c.points)
-        if len(pts) > 0:
-            non_ground_arrays.append(pts)
-            clr = np.asarray(c.colors)
-            if clr.shape[0] == pts.shape[0]:
-                non_ground_colors.append(clr)
-    noise_pts = np.asarray(all_noise.points)
-    if len(noise_pts) > 0:
-        non_ground_arrays.append(noise_pts)
-        noise_clr = np.asarray(all_noise.colors)
-        if noise_clr.shape[0] == noise_pts.shape[0]:
-            non_ground_colors.append(noise_clr)
-
-    non_ground_PC = o3d.geometry.PointCloud()
-    if non_ground_arrays:
-        merged_pts = np.vstack(non_ground_arrays)
-        non_ground_PC.points = o3d.utility.Vector3dVector(merged_pts)
-        if non_ground_colors and sum(len(c) for c in non_ground_colors) == len(merged_pts):
-            non_ground_PC.colors = o3d.utility.Vector3dVector(np.vstack(non_ground_colors))
-
-    # Stage 3: Split non-ground points above/below baseline plane
-    positive_PC, negative_PC = segment_by_plane(non_ground_PC, baseline_z)
+    # Stage 1: Split ALL points above/below the baseline plane
+    positive_PC, negative_PC = segment_by_plane(pcd_frame, baseline_z)
 
     if verbose:
-        print(f"  Ground cluster: {len(ground_PC.points)} pts")
-        print(f"  Non-ground: {len(non_ground_PC.points)} pts "
-              f"(+{len(positive_PC.points)} / -{len(negative_PC.points)})")
+        print(f"  Total points: {len(pcd_frame.points)}")
+        print(f"  Above plane (rocks):  {len(positive_PC.points)} pts")
+        print(f"  Below plane (craters): {len(negative_PC.points)} pts")
 
     # Stage 4: Parallel DBSCAN on positive and negative subsets
     if parallel:
@@ -189,7 +156,7 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True, baseline_z=Non
 
     # Stage 5: Classification
     bbox_list, hazard_summary = classify_hazards_v2(
-        rock_clusters, crater_clusters, ground_PC, baseline_z, config, verbose=verbose)
+        rock_clusters, crater_clusters, baseline_z, config, verbose=verbose)
 
     # Stage 6: Render dictionary
     render_dict = generate_render_dict(
@@ -198,7 +165,6 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True, baseline_z=Non
         reliability_warning=False, verbose=verbose,
         cluster_list=rock_clusters,
         negative_PC=negative_PC,
-        ground_PC=ground_PC,
         baseline_z=baseline_z,
     )
     render_dict['calibration_required'] = False
