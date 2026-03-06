@@ -174,14 +174,14 @@ Examples:
     parser.add_argument(
         '--cli-port',
         type=str,
-        default='/dev/ttyACM0',
-        help='CLI serial port for --live mode (default: /dev/ttyACM0)'
+        default='/dev/ttyUSB0',
+        help='CLI serial port for --live mode (default: /dev/ttyUSB0)'
     )
     parser.add_argument(
         '--data-port',
         type=str,
-        default='/dev/ttyACM1',
-        help='Data serial port for --live mode (default: /dev/ttyACM1)'
+        default='/dev/ttyUSB1',
+        help='Data serial port for --live mode (default: /dev/ttyUSB1)'
     )
     parser.add_argument(
         '--log',
