@@ -268,6 +268,7 @@ class UartFrameProducer:
                         frames_produced += 1
                     except Full:
                         pass  # Queue full, LIFO will keep newest
+                time.sleep(0.03)  # Allow serial buffer to accumulate data
         finally:
             if CLIport is not None:
                 CLIport.write(('sensorStop\n').encode())
