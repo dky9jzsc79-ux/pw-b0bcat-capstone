@@ -60,7 +60,7 @@ except ImportError:
     OPEN3D_AVAILABLE = False
 
 # Default configuration file name
-DEFAULT_CONFIG_FILE = os.path.join('DSP_cfg', 'profile_2026_01_24T01_43_13_860.cfg')
+DEFAULT_CONFIG_FILE = os.path.join('DSP_cfg', 'xwr68xx_profile_2026_03_03T16_40_40_382_high_resolution.cfg')
 
 # Global logging state
 csv_file = None
