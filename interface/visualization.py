@@ -169,24 +169,18 @@ def create_visualization_figure(render_dict, config=None, figsize=(12, 10)):
     return fig
 
 
-_TRIAD_COLORS = ['red', 'green', 'blue']  # X, Y, Z
-_TRIAD_LABELS = ['Sensor X', 'Sensor Y (boresight)', 'Sensor Z']
-
-
 def _draw_sensor_triad(ax, config, length=1.0):
-    """Draw three arrows at the origin showing sensor axes in world frame."""
+    """Draw the boresight arrow at the origin showing sensor Y in world frame."""
     axes_w = get_sensor_axes_world(config)  # 3×3, rows = sensor axes
     origin = np.zeros(3)
-    for i in range(3):
-        d = axes_w[i] * length
-        ax.quiver(
-            origin[0], origin[1], origin[2],
-            d[0], d[1], d[2],
-            color=_TRIAD_COLORS[i],
-            arrow_length_ratio=0.15,
-            linewidth=2.0,
-            label=_TRIAD_LABELS[i],
-        )
+    d = axes_w[1] * length  # row 1 = sensor Y (boresight)
+    ax.quiver(
+        origin[0], origin[1], origin[2],
+        d[0], d[1], d[2],
+        color='green',
+        arrow_length_ratio=0.15,
+        linewidth=2.0,
+    )
 
 
 def draw_ground_plane_surface(ax, plane_equation, viz_config):
