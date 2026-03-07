@@ -17,7 +17,7 @@ from tkinter import ttk
 from pathlib import Path
 
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
-from interface.visualization import create_visualization_figure
+from interface.visualization import create_visualization_figure, _draw_sensor_triad
 from interface.integrated_gui import atomic_write_json, write_config_debounced, CONFIG_PATH, DEFAULTS_PATH
 
 
@@ -572,7 +572,10 @@ class StreamingIntegratedGUI:
             # Draw bounding boxes
             for bbox in render_dict['bounding_boxes']:
                 self._draw_bbox(ax, bbox)
-            
+
+            # Draw sensor axes triad at the origin
+            _draw_sensor_triad(ax, self.config)
+
             # Draw baseline ground plane as translucent blue surface
             plane_eq = render_dict.get('plane_equation', {})
             coeffs = plane_eq.get('coefficients', [0, 0, 1, 0])
