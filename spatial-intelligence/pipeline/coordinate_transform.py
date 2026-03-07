@@ -94,6 +94,27 @@ def radar_to_world(pcd: o3d.geometry.PointCloud, config: dict) -> o3d.geometry.P
     return pcd
 
 
+def get_sensor_axes_world(config: dict) -> np.ndarray:
+    """Return the sensor's local axes expressed in the world frame.
+
+    Returns a 3×3 array where each *row* is a unit-length world-frame
+    direction corresponding to a sensor axis:
+
+        row 0 → sensor X  (elevation)
+        row 1 → sensor Y  (boresight / range)
+        row 2 → sensor Z  (azimuth)
+
+    The transform is ``world = radar @ R.T``, so a sensor unit vector
+    ``e_i`` maps to column *i* of R (equivalently row *i* of ``R.T``).
+    """
+    sensor = config["sensor"]
+    inverted = sensor["orientation"] == "inverted"
+    R = build_transform_matrix(sensor["tilt_deg"], inverted)
+    # world = radar @ R.T  ⇒  e_i @ R.T = R.T[i,:] = R[:,i]
+    # Returning R.T so each row is a sensor axis in world coords.
+    return R.T
+
+
 def remap_axes(pcd_frame: o3d.geometry.PointCloud) -> o3d.geometry.PointCloud:
     """Legacy axis remap — kept for backward compatibility.
 
