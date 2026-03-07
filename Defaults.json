@@ -2,8 +2,8 @@
     "_units": "All spatial values in meters (1.0 = 1 meter)",
     "sensor": {
         "height_m": 2.0,
-        "tilt_deg": -29.0,
-        "orientation": "inverted",
+        "tilt_deg": -18,
+        "orientation": "standard",
         "max_range_m": 30.0
     },
     "differential": {
@@ -17,7 +17,7 @@
     "thresholds": {
         "voxel_size": 0.50,
         "depth_window": 2.0,
-        "min_hazard_size": 0.05,
+        "min_hazard_size": 0.01,
         "depth_threshold": 0.04,
         "closing_kernel": 7
     },
