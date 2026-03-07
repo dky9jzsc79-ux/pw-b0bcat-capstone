@@ -125,7 +125,8 @@ def classify_hazards(positive_cluster_list, crater_bboxes, config, verbose=True)
 # helpers
 # ---------------------------------------------------------------------------
 
-def _clusters_to_bboxes(cluster_list, bbox_type, color, min_hazard_size, verbose=True):
+def _clusters_to_bboxes(cluster_list, bbox_type, color, min_hazard_size,
+                        calibration_y_max=None, verbose=True):
     """Convert DBSCAN cluster PCs to AABB bbox dicts, applying size filter.
 
     Args:
@@ -133,6 +134,8 @@ def _clusters_to_bboxes(cluster_list, bbox_type, color, min_hazard_size, verbose
         bbox_type: ``'rock'`` or ``'crater'``.
         color: ``[r, g, b]`` list for rendering.
         min_hazard_size: Minimum extent in XY or Z to keep (metres).
+        calibration_y_max: If not None, skip clusters whose centroid
+            Y ≤ this value (inside the calibration region).
         verbose: Print per-cluster status.
 
     Returns:
@@ -162,6 +165,13 @@ def _clusters_to_bboxes(cluster_list, bbox_type, color, min_hazard_size, verbose
         min_bound = np.asarray(bbox.get_min_bound())
         max_bound = np.asarray(bbox.get_max_bound())
         center = np.asarray(bbox.get_center())
+
+        # After calibration, skip clusters inside the calibration region
+        if calibration_y_max is not None and center[1] <= calibration_y_max:
+            if verbose:
+                print(f"    {bbox_type} cluster {idx}: FILTERED "
+                      f"(Y={center[1]:.2f} <= calibration_y_max={calibration_y_max})")
+            continue
         bboxes.append({
             'type': bbox_type,
             'min_bound': min_bound.tolist(),
@@ -203,14 +213,17 @@ def classify_hazards_v2(rock_cluster_list, crater_cluster_list,
         print(f"\nStage 5: Hazard Classification (v2)")
 
     min_hazard_size = config.get('thresholds', {}).get('min_hazard_size', 0.20)
+    calibration_y_max = config.get('differential', {}).get('calibration_y_max', 2.0)
 
     # Rocks (red)
     rock_bboxes = _clusters_to_bboxes(
-        rock_cluster_list, 'rock', [1.0, 0.0, 0.0], min_hazard_size, verbose)
+        rock_cluster_list, 'rock', [1.0, 0.0, 0.0], min_hazard_size,
+        calibration_y_max=calibration_y_max, verbose=verbose)
 
     # Craters (orange)
     crater_bboxes = _clusters_to_bboxes(
-        crater_cluster_list, 'crater', [1.0, 0.5, 0.0], min_hazard_size, verbose)
+        crater_cluster_list, 'crater', [1.0, 0.5, 0.0], min_hazard_size,
+        calibration_y_max=calibration_y_max, verbose=verbose)
 
     bounding_box_list = rock_bboxes + crater_bboxes
 
