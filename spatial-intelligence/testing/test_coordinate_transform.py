@@ -57,10 +57,17 @@ def _pcd_from_points(pts: np.ndarray) -> o3d.geometry.PointCloud:
 class TestBuildTransformMatrix:
     """Tests for the rotation matrix construction."""
 
-    def test_standard_orientation_is_identity(self):
-        """orientation='standard' (inverted=False) returns identity."""
+    def test_standard_orientation_is_axis_remap(self):
+        """orientation='standard' (inverted=False) returns axis permutation."""
         R = build_transform_matrix(tilt_deg=TILT_DEG, inverted=False)
-        np.testing.assert_array_equal(R, np.eye(3))
+        # fmt: off
+        expected = np.array([
+            [0.0, 0.0, 1.0],   # X_world = z_radar
+            [0.0, 1.0, 0.0],   # Y_world = y_radar
+            [1.0, 0.0, 0.0],   # Z_world = x_radar
+        ])
+        # fmt: on
+        np.testing.assert_array_equal(R, expected)
 
     def test_matrix_is_orthogonal(self):
         """Rotation matrix should satisfy R @ R^T = I and det(R) = ±1."""
@@ -167,14 +174,17 @@ class TestRadarToWorldScenarios:
         # Y should be positive (forward)
         assert world[1] > 0, f"Expected positive Y (forward), got {world[1]}"
 
-    def test_standard_orientation_noop(self):
-        """orientation='standard' returns points unchanged."""
+    def test_standard_orientation_remaps_axes(self):
+        """orientation='standard' swaps firmware X↔Z (elev↔azim)."""
         pts = np.array([[1.0, 2.0, 3.0], [-4.0, 5.0, -6.0]])
         pcd = _pcd_from_points(pts.copy())
         config = _make_config("standard")
 
         result = radar_to_world(pcd, config)
-        np.testing.assert_array_equal(np.asarray(result.points), pts)
+        world = np.asarray(result.points)
+        # X_world = z_radar, Y_world = y_radar, Z_world = x_radar
+        expected = np.array([[3.0, 2.0, 1.0], [-6.0, 5.0, -4.0]])
+        np.testing.assert_array_equal(world, expected)
 
     def test_empty_pointcloud(self):
         """Empty PointCloud should not crash."""

@@ -8,7 +8,8 @@ The pipeline's world frame convention is:
     X = lateral (left-right), Y = forward (range), Z = up (height)
 
 For **standard** (right-side-up, level) mounting the transform is
-identity — simulated / test data is already in world frame.
+the axis permutation matrix (firmware axis order → world frame),
+without sign flips or tilt rotation.
 
 For **inverted** (upside-down) mounting with a downward tilt angle θ
 the transform matrix (ADR-020) is:
@@ -42,11 +43,11 @@ def build_transform_matrix(tilt_deg: float, inverted: bool) -> np.ndarray:
         inverted: True when the sensor is mounted upside-down.
 
     Returns:
-        3×3 numpy array.  Identity for standard mount; ADR-020 matrix
-        for inverted mount.
+        3×3 numpy array.  Axis-remap permutation for standard mount;
+        ADR-020 matrix for inverted mount.
     """
     if not inverted:
-        return np.eye(3)
+        return _AXIS_REMAP.copy()
 
     theta = np.radians(abs(tilt_deg))
     s, c = np.sin(theta), np.cos(theta)
@@ -79,10 +80,6 @@ def radar_to_world(pcd: o3d.geometry.PointCloud, config: dict) -> o3d.geometry.P
 
     points = np.asarray(pcd.points)
     if points.size == 0:
-        return pcd
-
-    # Identity fast path
-    if not inverted:
         return pcd
 
     pcd.points = o3d.utility.Vector3dVector(points @ R.T)
