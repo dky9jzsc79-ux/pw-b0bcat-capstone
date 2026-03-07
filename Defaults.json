@@ -2,48 +2,31 @@
     "_units": "All spatial values in meters (1.0 = 1 meter)",
     "sensor": {
         "height_m": 2.0,
-        "tilt_deg": -26.0,
-        "expected_ground_z_m": -2.0,
-        "max_range_m": 30.0,
-        "min_range_m": 2.19,
-        "fov_azimuth_deg": 55.0,
-        "fov_elevation_deg": 40.0,
-        "orientation": "standard",
-        "radar_axes": "xyz_elev_range_azim",
-        "comment": "Sensor level with ground, no coordinate transform applied"
+        "max_range_m": 30.0
     },
     "differential": {
-        "enabled": true,
         "calibration_frames": 10,
-        "calibration_y_max": 2.0,
-        "comment": "calibration_y_max (m): max Y centroid for ground clusters during calibration"
+        "calibration_y_max": 2.0
     },
     "dbscan": {
         "eps": 0.50,
-        "min_points": 3,
-        "comment": "eps in meters - 50cm for sparse lunar-scale hazards (50pts on 5m crater)"
+        "min_points": 3
     },
     "thresholds": {
-        "inlier_ratio": 0.65,
         "voxel_size": 0.50,
         "depth_window": 2.0,
         "min_hazard_size": 0.05,
-        "hazard_width": 0.20,
-        "slope_degrees": 35,
         "depth_threshold": 0.04,
-        "closing_kernel": 7,
-        "comment": "voxel=50cm for sparse 500pt/30m data (~9% coverage); depth_window=2m; min_hazard=5cm, slope=35deg per TDC-86; closing_kernel must be odd"
+        "closing_kernel": 7
     },
     "stack": {
-        "enabled": false,
-        "comment": "Enable temporal stacking: merges last 8 frames into a single PointCloud (max 4000 pts) before processing"
+        "enabled": false
     },
     "tracking": {
         "enabled": true,
         "iou_threshold": 0.3,
         "ema_alpha": 0.6,
-        "max_coast_frames": 2,
-        "comment": "IoU matching threshold for track association; alpha=1.0 disables smoothing"
+        "max_coast_frames": 2
     },
     "visualization": {
         "axes_limits": {
@@ -53,18 +36,15 @@
             "y_max": 5.0,
             "z_min": -5.0,
             "z_max": 5.0,
-            "auto_scale": false,
-            "comment": "auto_scale=true fits to data (test mode), false uses fixed min/max (operational mode)"
+            "auto_scale": false
         },
         "point_sizes": {
             "ground": 5,
-            "noise": 8,
-            "comment": "Point sizes in pixels for scatter plot"
+            "noise": 8
         },
         "line_widths": {
             "bbox_edges": 3.0,
-            "grid_lines": 0.5,
-            "plane_edges": 1.0
+            "grid_lines": 0.5
         },
         "text_sizes": {
             "title": 14,
@@ -87,13 +67,11 @@
         },
         "ground_plane_surface": {
             "enabled": true,
-            "mesh_resolution": 20,
-            "comment": "Semi-transparent ground plane surface at operational scale"
+            "mesh_resolution": 20
         },
         "view_angles": {
             "elevation": 20,
-            "azimuth": 45,
-            "comment": "Initial camera viewing angle in degrees"
+            "azimuth": 45
         }
     },
     "updated_unix_s": 0
