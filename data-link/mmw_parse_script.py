@@ -1,3 +1,7 @@
+"""
+LEGACY
+"""
+
 # ****************************************************************************
 # * (C) Copyright 2020, Texas Instruments Incorporated. - www.ti.com
 # ****************************************************************************
@@ -158,6 +162,7 @@ def readAndParseData14xx(Dataport, configParameters):
     detObj = {}
 
     readBuffer = Dataport.read(Dataport.in_waiting)
+    print(f"[DIAG] in_waiting={Dataport.in_waiting}, read={len(readBuffer)}, bufferLen={byteBufferLength}")
     byteVec = np.frombuffer(readBuffer, dtype = 'uint8')
     byteCount = len(byteVec)
 

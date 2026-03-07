@@ -29,7 +29,7 @@ class StreamingIntegratedGUI:
     as frames are processed by the pipeline.
     """
     
-    def __init__(self, render_queue, config, initial_render_dict=None, pause_event=None, stacker=None):
+    def __init__(self, render_queue, config, initial_render_dict=None, pause_event=None, stacker=None, calibration_state=None):
         """
         Initialize streaming GUI.
         
@@ -38,12 +38,15 @@ class StreamingIntegratedGUI:
             config: Current configuration dictionary
             initial_render_dict: Optional initial frame to display
             pause_event: Optional threading.Event to control producer pause state
+            stacker: Optional FrameStacker instance for buffer depth display
+            calibration_state: Shared dict for baseline calibration control
         """
         self.render_queue = render_queue
         self.config = config
         self.current_render_dict = initial_render_dict
         self.pause_event = pause_event
         self.stacker = stacker
+        self.calibration_state = calibration_state or {}
         
         # Streaming state
         self.running = True
@@ -69,6 +72,7 @@ class StreamingIntegratedGUI:
         self._create_main_layout()
         self._create_visualization_panel()
         self._create_control_panel()
+        self._create_calibration_panel()
         self._create_view_mode_selector()
         self._create_stacking_controls()
         self._create_parameter_panel()
@@ -207,6 +211,74 @@ class StreamingIntegratedGUI:
         )
         instructions.pack(pady=10)
     
+    def _create_calibration_panel(self):
+        """Create calibration baseline controls."""
+        cal_group = ttk.LabelFrame(self.control_content, text="Calibration Baseline", padding=10)
+        cal_group.pack(fill=tk.X, padx=10, pady=10)
+
+        # Status indicator
+        bz = self.calibration_state.get('baseline_z')
+        has_baseline = bz is not None
+        status_text = f"✓ Baseline Z = {bz:.3f} m" if has_baseline else "⚠ No baseline"
+        status_color = '#006600' if has_baseline else '#cc3300'
+        self.cal_status_label = ttk.Label(
+            cal_group, text=status_text,
+            font=('Arial', 10, 'bold'), foreground=status_color
+        )
+        self.cal_status_label.pack(pady=(0, 5))
+
+        # Progress / message
+        self.cal_message_label = ttk.Label(
+            cal_group, text="",
+            font=('Arial', 9), foreground='gray'
+        )
+        self.cal_message_label.pack(pady=(0, 5))
+
+        # Calibrate button
+        self.calibrate_button = ttk.Button(
+            cal_group,
+            text="▶ Calibrate Now",
+            command=self._on_calibrate,
+            width=18
+        )
+        self.calibrate_button.pack(pady=5)
+
+        ttk.Label(
+            cal_group,
+            text=f"Captures {self.calibration_state.get('n_frames', 10)} frames\nfrom live data stream",
+            font=('Arial', 9),
+            foreground='gray'
+        ).pack(anchor=tk.W)
+
+    def _on_calibrate(self):
+        """Handle calibrate button press."""
+        if self.calibration_state.get('collecting'):
+            return  # Already collecting
+        self.calibration_state['requested'] = True
+        self.calibrate_button.config(state=tk.DISABLED)
+        self.cal_status_label.config(text="⏳ Collecting...", foreground='#cc6600')
+
+    def _update_calibration_display(self):
+        """Update calibration panel from shared state (called from GUI update loop)."""
+        cs = self.calibration_state
+        if not cs:
+            return
+        if cs.get('collecting'):
+            n = cs.get('collected', 0)
+            total = cs.get('n_frames', 10)
+            self.cal_status_label.config(text=f"⏳ Collecting {n}/{total}...", foreground='#cc6600')
+            self.cal_message_label.config(text=cs.get('message', ''))
+            self.calibrate_button.config(state=tk.DISABLED)
+        elif cs.get('baseline_z') is not None:
+            bz = cs['baseline_z']
+            self.cal_status_label.config(text=f"✓ Baseline Z = {bz:.3f} m", foreground='#006600')
+            self.cal_message_label.config(text=cs.get('message', ''))
+            self.calibrate_button.config(state=tk.NORMAL, text="▶ Re-Calibrate")
+        else:
+            self.cal_status_label.config(text="⚠ No baseline", foreground='#cc3300')
+            self.cal_message_label.config(text=cs.get('message', ''))
+            self.calibrate_button.config(state=tk.NORMAL)
+
     def _create_view_mode_selector(self):
         """Create view mode selection (Perspective / Top Down)."""
         view_group = ttk.LabelFrame(self.control_content, text="View Mode", padding=10)
@@ -272,31 +344,6 @@ class StreamingIntegratedGUI:
             foreground='blue'
         )
         info.pack(pady=5)
-        
-        # Ground Plane (cm)
-        ttk.Label(param_group, text="Ground Plane (cm)", font=('Arial', 9, 'bold')).pack(
-            anchor=tk.W, pady=(10, 2)
-        )
-        
-        initial_ransac_cm = self.config.get("interface", {}).get(
-            "ransac_distance_threshold_cm",
-            self.config["ransac"]["distance_threshold"] * 100.0
-        )
-        self.var_ransac = tk.DoubleVar(value=initial_ransac_cm)
-        
-        ransac_scale = ttk.Scale(
-            param_group, from_=0.01, to=5.0, orient="horizontal",
-            variable=self.var_ransac, command=self._on_parameter_change,
-            style='Thick.Horizontal.TScale', length=300
-        )
-        ransac_scale.pack(fill=tk.X, pady=(0, 5))
-        
-        self.ransac_value_label = ttk.Label(
-            param_group, 
-            text=f"{self.var_ransac.get():.1f} cm",
-            font=('Arial', 10)
-        )
-        self.ransac_value_label.pack(anchor=tk.W)
         
         # Clustering Radius
         ttk.Label(param_group, text="Clustering Radius (m)", font=('Arial', 9, 'bold')).pack(
@@ -395,7 +442,6 @@ class StreamingIntegratedGUI:
     def _on_parameter_change(self, *_):
         """Handle parameter slider changes - write to config file."""
         # Get current slider values
-        ransac_cm = float(self.var_ransac.get())
         eps_m = float(self.var_eps.get())
         min_pts = int(self.var_minpts.get())
         iou_thresh = float(self.var_iou.get())
@@ -407,12 +453,10 @@ class StreamingIntegratedGUI:
         if "dbscan" not in self.config["interface"]:
             self.config["interface"]["dbscan"] = {}
         
-        self.config["interface"]["ransac_distance_threshold_cm"] = ransac_cm
         self.config["interface"]["dbscan"]["epsilon_m"] = eps_m
         self.config["interface"]["dbscan"]["min_points"] = min_pts
         
         # Update pipeline section (actual values pipeline reads)
-        self.config["ransac"]["distance_threshold"] = ransac_cm / 100.0  # Convert to meters
         self.config["dbscan"]["eps"] = eps_m
         self.config["dbscan"]["min_points"] = min_pts
 
@@ -423,7 +467,6 @@ class StreamingIntegratedGUI:
         self.config["tracking"]["ema_alpha"] = ema_alpha
         
         # Update display labels
-        self.ransac_value_label.config(text=f"{ransac_cm:.1f} cm")
         self.eps_value_label.config(text=f"{eps_m:.2f} m")
         self.min_points_value_label.config(text=f"{min_pts} pts")
         self.iou_value_label.config(text=f"{iou_thresh:.2f}")
@@ -530,6 +573,28 @@ class StreamingIntegratedGUI:
             for bbox in render_dict['bounding_boxes']:
                 self._draw_bbox(ax, bbox)
             
+            # Draw baseline ground plane as translucent blue surface
+            plane_eq = render_dict.get('plane_equation', {})
+            coeffs = plane_eq.get('coefficients', [0, 0, 1, 0])
+            baseline_z = -coeffs[3] if coeffs[2] != 0 else None
+            plane_color = render_dict.get('baseline_plane_color')
+            if baseline_z is not None and plane_color is not None:
+                import numpy as _np
+                sensor = self.config.get('sensor', {})
+                viz_cfg = self.config.get('visualization', {})
+                axes_lim = viz_cfg.get('axes_limits', {})
+                max_r = sensor.get('max_range_m', 30.0)
+                x_lo = axes_lim.get('x_min', -max_r / 2)
+                x_hi = axes_lim.get('x_max',  max_r / 2)
+                y_lo = axes_lim.get('y_min', -max_r / 2)
+                y_hi = axes_lim.get('y_max',  max_r / 2)
+                xx, yy = _np.meshgrid([x_lo, x_hi], [y_lo, y_hi])
+                zz = _np.full_like(xx, baseline_z)
+                ax.plot_surface(xx, yy, zz,
+                                color=plane_color, alpha=0.15,
+                                edgecolor=plane_color, linewidth=0.5,
+                                label='Baseline Plane')
+            
             # Set labels based on view mode
             if self.view_mode == 'top_down':
                 ax.set_xlabel('X Lateral (m)')
@@ -556,6 +621,15 @@ class StreamingIntegratedGUI:
                          color='red', ha='center', va='top',
                          bbox=dict(boxstyle='round', facecolor='yellow', alpha=0.8, 
                                   edgecolor='red', linewidth=2))
+            
+            # Add warning overlay if no calibration baseline is loaded
+            if render_dict.get('calibration_required', False):
+                cal_text = "⚠ NO CALIBRATION BASELINE — run: python main.py --calibrate"
+                ax.text2D(0.5, 0.02, cal_text, transform=ax.transAxes,
+                         fontsize=10, fontweight='bold',
+                         color='white', ha='center', va='bottom',
+                         bbox=dict(boxstyle='round', facecolor='#cc3300', alpha=0.9,
+                                  edgecolor='darkred', linewidth=2))
             
             ax.legend()
             ax.grid(True, alpha=0.3)
@@ -628,13 +702,13 @@ class StreamingIntegratedGUI:
         viz_cfg = self.config.get('visualization', {})
         axes_limits = viz_cfg.get('axes_limits', {})
         
-        x_range = axes_limits.get('x_range', sensor.get('max_range_m', 30.0))
-        y_range = axes_limits.get('y_range', sensor.get('max_range_m', 30.0))
-        z_range = axes_limits.get('z_range', 10.0)
-        
-        ax.set_xlim(-x_range / 2, x_range / 2)
-        ax.set_ylim(-y_range / 2, y_range / 2)
-        ax.set_zlim(-z_range / 2, z_range / 2)
+        max_r = sensor.get('max_range_m', 30.0)
+        ax.set_xlim(axes_limits.get('x_min', -max_r / 2),
+                    axes_limits.get('x_max',  max_r / 2))
+        ax.set_ylim(axes_limits.get('y_min', -max_r / 2),
+                    axes_limits.get('y_max',  max_r / 2))
+        ax.set_zlim(axes_limits.get('z_min', -5.0),
+                    axes_limits.get('z_max',  5.0))
     
     def _update_summary_display(self):
         """Update hazard summary text."""
@@ -720,6 +794,9 @@ Rocks: {summary['num_rock_hazards']}"""
                 self.stacker_label.config(text=f"Stack: {buf}/{WINDOW_SIZE}")
             else:
                 self.stacker_label.config(text="Stack: off")
+
+            # Update calibration panel
+            self._update_calibration_display()
             
         except Exception as e:
             print(f"Update loop error: {e}")
@@ -739,7 +816,7 @@ Rocks: {summary['num_rock_hazards']}"""
         self.root.mainloop()
 
 
-def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_event=None, stacker=None):
+def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_event=None, stacker=None, calibration_state=None):
     """
     Launch streaming integrated GUI.
     
@@ -749,8 +826,9 @@ def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_e
         initial_render_dict: Optional initial frame to display
         pause_event: Optional threading.Event to control producer pause state
         stacker: Optional FrameStacker instance for buffer depth display
+        calibration_state: Optional shared dict for baseline calibration control
     """
-    gui = StreamingIntegratedGUI(render_queue, config, initial_render_dict, pause_event, stacker)
+    gui = StreamingIntegratedGUI(render_queue, config, initial_render_dict, pause_event, stacker, calibration_state)
     gui.run()
 
 

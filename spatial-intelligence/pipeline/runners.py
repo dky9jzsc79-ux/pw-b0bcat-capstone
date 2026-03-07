@@ -2,14 +2,20 @@ import time
 import threading
 import sys
 import open3d as o3d
+from pathlib import Path
 from queue import Queue, LifoQueue, Empty
 from pipeline.data_producer import FrameProducer
 from pipeline.config_loader import load_config, reload_config
-from pipeline.coordinate_transform import radar_to_world
+from pipeline.coordinate_transform import remap_axes
 from pipeline.manager import process_frame, process_frame_dbscan_only
 from pipeline.rendering import generate_passthrough_render_dict
 from pipeline.frame_stacker import FrameStacker, WINDOW_SIZE
 from pipeline.hazard_tracker import HazardTracker
+from pipeline.differential_analysis import capture_ground_z, build_baseline_z
+from pipeline.hazard_detection import run_dbscan
+
+
+_PROJECT_ROOT = Path(__file__).parent.parent.parent  # spatial-intelligence/../ = project root
 
 def run_continuous_mode_with_gui(
     pcd_path,
@@ -59,26 +65,46 @@ def run_continuous_mode_with_gui(
     render_queue = Queue(maxsize=50)  # Larger for GUI display
     stop_event = threading.Event()
     pause_event = threading.Event()  # Controls producer pause state
+
+    # Shared calibration state between consumer thread and GUI
+    # Keys:
+    #   collecting (bool)   – True while consumer is buffering cal frames
+    #   requested (bool)    – GUI sets True to trigger collection
+    #   n_frames (int)      – how many frames to collect
+    #   collected (int)     – frames collected so far
+    #   baseline_z (float|None) – Baseline Plane Z or None
+    #   message (str)       – human-readable status
+    calibration_state = {
+        'collecting': False,
+        'requested': False,
+        'n_frames': 10,
+        'collected': 0,
+        'baseline_z': None,
+        'message': '',
+    }
     
     # Load initial configuration
     config = load_config()
     stack_enabled = config.get("stack", {}).get("enabled", False)
     stacker = FrameStacker()
     tracker = HazardTracker(config)
+    baseline_z = None  # No baseline until calibrated
+    calibration_state['n_frames'] = config.get('differential', {}).get('calibration_frames', 10)
 
     # Process first frame for initial display
     print("\nProcessing initial frame for GUI...")
     pcd_frame = o3d.io.read_point_cloud(str(pcd_path))
-    pcd_frame = radar_to_world(pcd_frame, config)
     if stack_enabled:
         stacker.add(pcd_frame)
         # Initial frame goes through without waiting for a full batch
     if passthrough:
+        pcd_frame = remap_axes(pcd_frame)
         initial_render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
     elif dbscan_only:
+        pcd_frame = remap_axes(pcd_frame)
         initial_render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=False)
     else:
-        initial_render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
+        initial_render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False, baseline_z=baseline_z)
     # Apply temporal tracking to initial frame bboxes
     if 'bounding_boxes' in initial_render_dict:
         initial_render_dict['bounding_boxes'] = tracker.update(initial_render_dict['bounding_boxes'])
@@ -98,11 +124,13 @@ def run_continuous_mode_with_gui(
     # Start consumer thread
     def consumer_worker():
         """Background thread that processes frames from queue."""
-        nonlocal stacker, stack_enabled
+        nonlocal stacker, stack_enabled, baseline_z
         frames_processed = 0
         last_config_reload = time.time()
         local_config = config.copy()
+        local_baseline_z = baseline_z
         infinite_mode = max_frames is None or max_frames == 0
+        cal_z_values = []  # per-frame ground-Z values during calibration
         
         try:
             while not stop_event.is_set():
@@ -129,17 +157,58 @@ def run_continuous_mode_with_gui(
                             continue  # Buffer filling - wait for 8 frames
                         pcd_frame = stacker.drain()
                     
-                    # Radar-to-world transform (no-op when orientation is "standard")
-                    pcd_frame = radar_to_world(pcd_frame, local_config)
+                    # ---- Calibration frame collection ----
+                    if calibration_state['requested'] and not calibration_state['collecting']:
+                        # Start a new calibration run
+                        cal_z_values.clear()
+                        calibration_state['collecting'] = True
+                        calibration_state['collected'] = 0
+                        calibration_state['message'] = 'Collecting frames...'
+                        calibration_state['requested'] = False
+                        print(f"[Calibrate] Starting baseline collection ({calibration_state['n_frames']} frames)...")
+
+                    if calibration_state['collecting']:
+                        import copy as _copy
+                        cal_pcd = remap_axes(_copy.deepcopy(pcd_frame))
+                        # Run DBSCAN to get clusters, then capture ground Z
+                        cluster_list, _ = run_dbscan(cal_pcd, local_config, verbose=False)
+                        try:
+                            mean_z, _ = capture_ground_z(cluster_list, local_config)
+                            cal_z_values.append(mean_z)
+                        except ValueError:
+                            pass  # No valid ground cluster this frame — skip
+                        calibration_state['collected'] = len(cal_z_values)
+                        calibration_state['message'] = f"Collecting {len(cal_z_values)}/{calibration_state['n_frames']}..."
+                        print(f"  [Calibrate] frame {len(cal_z_values)}/{calibration_state['n_frames']}")
+
+                        if len(cal_z_values) >= calibration_state['n_frames']:
+                            # Build baseline
+                            try:
+                                new_bz = build_baseline_z(cal_z_values)
+
+                                # Activate immediately — no disk persistence
+                                local_baseline_z = new_bz
+                                baseline_z = new_bz
+                                calibration_state['baseline_z'] = new_bz
+                                calibration_state['message'] = f'Baseline Z = {new_bz:.3f} m'
+                                print(f"[Calibrate] \u2713 Baseline Z = {new_bz:.3f} m")
+                            except Exception as e:
+                                calibration_state['message'] = f'Calibration failed: {e}'
+                                print(f"[Calibrate] \u2717 Error: {e}")
+                            finally:
+                                calibration_state['collecting'] = False
+                                cal_z_values.clear()
 
                     # Process frame - catch pipeline errors gracefully
                     try:
                         if passthrough:
+                            pcd_frame = remap_axes(pcd_frame)
                             render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
                         elif dbscan_only:
+                            pcd_frame = remap_axes(pcd_frame)
                             render_dict = process_frame_dbscan_only(pcd_frame, local_config, verbose=False)
                         else:
-                            render_dict = process_frame(pcd_frame, local_config, parallel=parallel, verbose=False)
+                            render_dict = process_frame(pcd_frame, local_config, parallel=parallel, verbose=False, baseline_z=local_baseline_z)
                         
                         # Apply temporal tracking to bboxes
                         if 'bounding_boxes' in render_dict:
@@ -192,7 +261,7 @@ def run_continuous_mode_with_gui(
     
     try:
         from interface.streaming_gui import launch_streaming_gui
-        launch_streaming_gui(render_queue, config, initial_render_dict, pause_event, stacker)
+        launch_streaming_gui(render_queue, config, initial_render_dict, pause_event, stacker, calibration_state)
     except KeyboardInterrupt:
         print("\nShutdown requested...")
     finally:
@@ -254,6 +323,7 @@ def run_continuous_mode(
     stack_enabled = config.get("stack", {}).get("enabled", False)
     stacker = FrameStacker()
     tracker = HazardTracker(config)
+    baseline_z = None  # No baseline until calibrated via GUI
     last_config_reload = time.time()
     
     # Start producer thread
@@ -302,18 +372,17 @@ def run_continuous_mode(
                         continue  # Buffer filling - wait for 8 frames
                     pcd_frame = stacker.drain()
                 
-                # Radar-to-world transform (no-op when orientation is "standard")
-                pcd_frame = radar_to_world(pcd_frame, config)
-
                 # Process frame - catch pipeline errors gracefully
                 frame_start = time.time()
                 try:
                     if passthrough:
+                        pcd_frame = remap_axes(pcd_frame)
                         render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
                     elif dbscan_only:
+                        pcd_frame = remap_axes(pcd_frame)
                         render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=False)
                     else:
-                        render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False)
+                        render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False, baseline_z=baseline_z)
                     frame_duration = time.time() - frame_start
                     
                     # Apply temporal tracking to bboxes

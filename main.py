@@ -21,7 +21,7 @@ import open3d as o3d
 
 # Import pipeline modules
 from pipeline.config_loader import load_config
-from pipeline.ground_plane import GroundPlaneReliabilityError
+from pipeline.coordinate_transform import remap_axes
 from pipeline.manager import process_frame, process_frame_dbscan_only
 from pipeline.runners import run_continuous_mode, run_continuous_mode_with_gui
 
@@ -175,14 +175,14 @@ Examples:
     parser.add_argument(
         '--cli-port',
         type=str,
-        default='/dev/ttyACM0',
-        help='CLI serial port for --live mode (default: /dev/ttyACM0)'
+        default='/dev/ttyUSB0',
+        help='CLI serial port for --live mode (default: /dev/ttyUSB0)'
     )
     parser.add_argument(
         '--data-port',
         type=str,
-        default='/dev/ttyACM1',
-        help='Data serial port for --live mode (default: /dev/ttyACM1)'
+        default='/dev/ttyUSB1',
+        help='Data serial port for --live mode (default: /dev/ttyUSB1)'
     )
     parser.add_argument(
         '--log',
@@ -212,6 +212,11 @@ Examples:
         '--replay-loop',
         action='store_true',
         help='Loop the CSV replay indefinitely (use with --continuous-gui --infinite)'
+    )
+    parser.add_argument(
+        '--calibrate',
+        action='store_true',
+        help='(Deprecated) Calibration is now done via the GUI "Calibrate Now" button'
     )
     
     args = parser.parse_args()
@@ -247,8 +252,8 @@ Examples:
             sys.path.insert(0, str(_PROJECT_ROOT / "data-link"))
             from read_tlv_terminal import UartFrameProducer
             config_file = args.config or str(
-                _PROJECT_ROOT / "data-link"
-                / "profile_2026_01_24T01_43_13_860.cfg"
+                _PROJECT_ROOT / "DSP_cfg"
+                / "xwr68xx_profile_2026_03_03T16_40_40_382_high_resolution.cfg"
             )
             live_producer = UartFrameProducer(
                 config_file=config_file,
@@ -283,6 +288,13 @@ Examples:
 
     print("PointCloud Hazard Detection Pipeline")
     print("="*60)
+
+    # ---- Calibration mode (deprecated) ------------------------------------
+    if args.calibrate:
+        print("\n⚠  --calibrate is deprecated.")
+        print("   Calibration is now done via the GUI 'Calibrate Now' button")
+        print("   (run with --continuous-gui).")
+        return 1
     
     # Test visualizer mode - launches GUI with generated test landscapes
     if args.test_viz:
@@ -382,7 +394,7 @@ Examples:
             traceback.print_exc()
             return 1
     
-    # Single-frame processing mode
+    # Single-frame processing mode (no calibration in single-frame mode)
     print("\nLoading configuration...")
     config = load_config()
     print("✓ Configuration loaded")
@@ -395,6 +407,7 @@ Examples:
     try:
         parallel = not args.sequential
         if args.dbscan_only:
+            pcd_frame = remap_axes(pcd_frame)
             render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=True)
         else:
             render_dict = process_frame(pcd_frame, config, parallel=parallel)
@@ -482,11 +495,6 @@ Examples:
         
         return 0
         
-    except GroundPlaneReliabilityError as e:
-        print(f"\n❌ Pipeline aborted: {e}")
-        print("Frame skipped due to unreliable ground plane segmentation.")
-        return 1
-    
     except Exception as e:
         print(f"\n❌ Pipeline error: {e}")
         traceback.print_exc()

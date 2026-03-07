@@ -2,6 +2,7 @@
 Configuration loader for the PointCloud processing pipeline.
 Manages loading and initialization of Parameters.json from Defaults.json.
 
+Supports differential analysis + tracking configuration (Phase 2).
 All spatial values are in meters (1.0 = 1 meter).
 """
 
@@ -16,11 +17,7 @@ STACK_DEFAULTS = {
     "enabled": False,
 }
 
-# Default sensor orientation (backward compat for configs predating ADR-018)
-SENSOR_ORIENTATION_DEFAULTS = {
-    "orientation": "standard",
-    "radar_axes": "xyz_azim_range_elev",
-}
+
 
 
 # Configuration file paths (relative to project root, not spatial-intelligence)
@@ -38,12 +35,7 @@ def _apply_stack_defaults(config: dict) -> dict:
     return config
 
 
-def _apply_sensor_defaults(config: dict) -> dict:
-    """Ensure sensor section has orientation keys (backward compat for pre-ADR-018 configs)."""
-    if 'sensor' in config and isinstance(config['sensor'], dict):
-        for key, default_val in SENSOR_ORIENTATION_DEFAULTS.items():
-            config['sensor'].setdefault(key, default_val)
-    return config
+
 
 
 def load_config(force_reset: bool = False) -> dict:
@@ -55,17 +47,15 @@ def load_config(force_reset: bool = False) -> dict:
     
     All spatial values are in meters (1.0 = 1 meter) per TDC-86 spec:
     - sensor.height_m: 0.5m (sensor mounted height)
-    - sensor.expected_ground_z_m: -0.5m (ground relative to sensor)
     - sensor.max_range_m: 30m (active mapping range)
     - thresholds.voxel_size: 0.04m (4cm grid resolution)
     - thresholds.min_hazard_size: 0.20m (minimum detectable hazard)
-    - thresholds.slope_degrees: 35° (incline threshold)
     
     Args:
         force_reset: If True, reset Parameters.json from Defaults.json (default: False)
     
     Returns:
-        dict: Configuration dictionary with 'sensor', 'ransac', 'dbscan', 'thresholds' sections
+        dict: Configuration dictionary with 'sensor', 'differential', 'dbscan', 'thresholds', 'tracking' sections
     
     Raises:
         FileNotFoundError: If Defaults.json is missing
@@ -100,18 +90,19 @@ def load_config(force_reset: bool = False) -> dict:
     
     # Apply defaults for older config files
     _apply_stack_defaults(config)
-    _apply_sensor_defaults(config)
 
     # Print configuration summary
     print("Configuration loaded (all spatial units in meters):")
     if 'sensor' in config:
-        orientation = config['sensor'].get('orientation', 'standard')
-        print(f"  Sensor height: {config['sensor']['height_m']}m, ground at Z={config['sensor']['expected_ground_z_m']}m")
-        print(f"  Max range: {config['sensor']['max_range_m']}m, orientation: {orientation}")
+        print(f"  Sensor height: {config['sensor']['height_m']}m")
+        print(f"  Max range: {config['sensor']['max_range_m']}m")
     print(f"  Voxel size: {config['thresholds']['voxel_size']}m ({config['thresholds']['voxel_size']*100:.0f}cm)")
     print(f"  Min hazard size: {config['thresholds'].get('min_hazard_size', 0.20)}m")
-    print(f"  Slope threshold: {config['thresholds']['slope_degrees']}°")
-    print(f"  RANSAC distance_threshold: {config['ransac']['distance_threshold']}m")
+    diff_cfg = config.get('differential', {})
+    if diff_cfg:
+        print(f"  Differential: calibration_frames={diff_cfg.get('calibration_frames', 10)}")
+    else:
+        print(f"  Differential: not configured")
     print(f"  DBSCAN eps: {config['dbscan']['eps']}m, min_points: {config['dbscan']['min_points']}")
     stack_cfg = config.get('stack', {})
     print(f"  Stack: enabled={stack_cfg.get('enabled', False)}")

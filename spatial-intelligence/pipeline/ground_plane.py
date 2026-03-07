@@ -1,15 +1,20 @@
 """
-Ground plane segmentation and pre-cluster filtering.
+DEPRECATED — Ground plane segmentation and pre-cluster filtering.
 
-Stages 1 & 2 of the PointCloud processing pipeline.
+This module is superseded by ``differential_analysis.py`` as of Phase 2.
+The IWR6843 firmware does NOT return ground points; it only returns
+anomalies.  Therefore RANSAC ground-plane segmentation is architecturally
+invalid for this sensor.  This file is retained for git history only.
 
-Coordinate System (TDC-86 spec):
-- All spatial values in meters (1.0 = 1 meter)
-- Sensor mounted at Z = +0.5m above ground
-- Expected ground plane at Z = -0.5m relative to sensor origin
-- Max operational range: 30m
-- Voxel size: 4cm (0.04m)
+Do NOT import from this module.  Use ``differential_analysis`` instead.
 """
+
+import warnings
+warnings.warn(
+    "ground_plane.py is deprecated — use differential_analysis.py instead",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 import numpy as np
 import open3d as o3d
