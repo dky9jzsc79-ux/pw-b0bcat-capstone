@@ -170,10 +170,11 @@ def generate_dbscan_only_render_dict(cluster_list, noise_PC, config, verbose=Tru
         center = np.asarray(bbox.get_center())
         extent = bbox.get_extent()
 
-        # Apply same size filter as calibrated path
-        if extent[2] <= min_hazard_size or max(extent[0], extent[1]) <= min_hazard_size:
+        # Size filter: XY footprint only (no Z-height requirement without
+        # a calibrated baseline — cluster Z spread ≠ object height).
+        if max(extent[0], extent[1]) <= min_hazard_size:
             if verbose:
-                print(f"    cluster {idx}: FILTERED (< {min_hazard_size}m)")
+                print(f"    cluster {idx}: FILTERED (XY < {min_hazard_size}m)")
             continue
 
         bounding_box_list.append({
