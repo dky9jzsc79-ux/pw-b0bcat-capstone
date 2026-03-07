@@ -57,9 +57,9 @@ def _pcd_from_points(pts: np.ndarray) -> o3d.geometry.PointCloud:
 class TestBuildTransformMatrix:
     """Tests for the rotation matrix construction."""
 
-    def test_standard_orientation_is_axis_remap(self):
-        """orientation='standard' (inverted=False) returns axis permutation."""
-        R = build_transform_matrix(tilt_deg=TILT_DEG, inverted=False)
+    def test_standard_zero_tilt_is_axis_remap(self):
+        """Standard at 0° tilt returns the axis permutation matrix."""
+        R = build_transform_matrix(tilt_deg=0.0, inverted=False)
         # fmt: off
         expected = np.array([
             [0.0, 0.0, 1.0],   # X_world = z_radar
@@ -67,7 +67,19 @@ class TestBuildTransformMatrix:
             [1.0, 0.0, 0.0],   # Z_world = x_radar
         ])
         # fmt: on
-        np.testing.assert_array_equal(R, expected)
+        np.testing.assert_allclose(R, expected, atol=1e-12)
+
+    def test_standard_with_tilt(self):
+        """Standard at 29° tilt includes rotation (no sign flips)."""
+        R = build_transform_matrix(tilt_deg=TILT_DEG, inverted=False)
+        # fmt: off
+        expected = np.array([
+            [ 0.0,           0.0,          1.0],
+            [ np.sin(THETA), np.cos(THETA), 0.0],
+            [ np.cos(THETA),-np.sin(THETA), 0.0],
+        ])
+        # fmt: on
+        np.testing.assert_allclose(R, expected, atol=1e-12)
 
     def test_matrix_is_orthogonal(self):
         """Rotation matrix should satisfy R @ R^T = I and det(R) = ±1."""
@@ -175,10 +187,10 @@ class TestRadarToWorldScenarios:
         assert world[1] > 0, f"Expected positive Y (forward), got {world[1]}"
 
     def test_standard_orientation_remaps_axes(self):
-        """orientation='standard' swaps firmware X↔Z (elev↔azim)."""
+        """Standard at 0° tilt swaps firmware X↔Z (elev↔azim)."""
         pts = np.array([[1.0, 2.0, 3.0], [-4.0, 5.0, -6.0]])
         pcd = _pcd_from_points(pts.copy())
-        config = _make_config("standard")
+        config = _make_config("standard", tilt_deg=0.0)
 
         result = radar_to_world(pcd, config)
         world = np.asarray(result.points)

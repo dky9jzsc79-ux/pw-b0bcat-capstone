@@ -38,26 +38,38 @@ _AXIS_REMAP = np.array([
 def build_transform_matrix(tilt_deg: float, inverted: bool) -> np.ndarray:
     """Build the 3×3 radar-to-world rotation matrix.
 
+    Combines firmware axis remapping with tilt rotation.  For
+    **inverted** mounting the elevation and azimuth axes are also
+    sign-flipped (upside-down).
+
     Args:
         tilt_deg: Sensor tilt angle in degrees (negative = downward).
         inverted: True when the sensor is mounted upside-down.
 
     Returns:
-        3×3 numpy array.  Axis-remap permutation for standard mount;
-        ADR-020 matrix for inverted mount.
+        3×3 numpy array.
     """
-    if not inverted:
-        return _AXIS_REMAP.copy()
-
     theta = np.radians(abs(tilt_deg))
     s, c = np.sin(theta), np.cos(theta)
-    # fmt: off
-    return np.array([
-        [ 0.0,  0.0, -1.0],
-        [  -s,    c,  0.0],
-        [  -c,   -s,  0.0],
-    ])
-    # fmt: on
+
+    if inverted:
+        # ADR-020: axis remap + sign flips + tilt
+        # fmt: off
+        return np.array([
+            [ 0.0,  0.0, -1.0],
+            [  -s,    c,  0.0],
+            [  -c,   -s,  0.0],
+        ])
+        # fmt: on
+    else:
+        # Standard: axis remap + tilt (no sign flips)
+        # fmt: off
+        return np.array([
+            [ 0.0,  0.0,  1.0],
+            [   s,    c,  0.0],
+            [   c,   -s,  0.0],
+        ])
+        # fmt: on
 
 
 def radar_to_world(pcd: o3d.geometry.PointCloud, config: dict) -> o3d.geometry.PointCloud:
