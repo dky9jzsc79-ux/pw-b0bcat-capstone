@@ -6,7 +6,7 @@ from pathlib import Path
 from queue import Queue, LifoQueue, Empty
 from pipeline.data_producer import FrameProducer
 from pipeline.config_loader import load_config, reload_config
-from pipeline.coordinate_transform import radar_to_world
+from pipeline.coordinate_transform import remap_axes
 from pipeline.manager import process_frame, process_frame_dbscan_only
 from pipeline.rendering import generate_passthrough_render_dict
 from pipeline.frame_stacker import FrameStacker, WINDOW_SIZE
@@ -98,7 +98,7 @@ def run_continuous_mode_with_gui(
         stacker.add(pcd_frame)
         # Initial frame goes through without waiting for a full batch
     if passthrough:
-        pcd_frame = radar_to_world(pcd_frame, config)
+        pcd_frame = remap_axes(pcd_frame)
         initial_render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
     elif dbscan_only:
         initial_render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=False)
@@ -168,8 +168,7 @@ def run_continuous_mode_with_gui(
 
                     if calibration_state['collecting']:
                         import copy as _copy
-                        # Transform to world frame for calibration
-                        cal_pcd = radar_to_world(_copy.deepcopy(pcd_frame), local_config)
+                        cal_pcd = remap_axes(_copy.deepcopy(pcd_frame))
                         # Run DBSCAN to get clusters, then capture ground Z
                         cluster_list, _ = run_dbscan(cal_pcd, local_config, verbose=False)
                         try:
@@ -200,11 +199,9 @@ def run_continuous_mode_with_gui(
                                 cal_z_values.clear()
 
                     # Process frame - catch pipeline errors gracefully
-                    # radar_to_world is called inside process_frame / process_frame_dbscan_only;
-                    # only passthrough needs an explicit transform here.
                     try:
                         if passthrough:
-                            pcd_frame = radar_to_world(pcd_frame, local_config)
+                            pcd_frame = remap_axes(pcd_frame)
                             render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
                         elif dbscan_only:
                             render_dict = process_frame_dbscan_only(pcd_frame, local_config, verbose=False)
@@ -374,12 +371,10 @@ def run_continuous_mode(
                     pcd_frame = stacker.drain()
                 
                 # Process frame - catch pipeline errors gracefully
-                # radar_to_world is called inside process_frame / process_frame_dbscan_only;
-                # only passthrough needs an explicit transform here.
                 frame_start = time.time()
                 try:
                     if passthrough:
-                        pcd_frame = radar_to_world(pcd_frame, config)
+                        pcd_frame = remap_axes(pcd_frame)
                         render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
                     elif dbscan_only:
                         render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=False)

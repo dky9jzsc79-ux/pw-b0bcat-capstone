@@ -2,7 +2,7 @@ import queue
 import threading
 import numpy as np
 import open3d as o3d
-from pipeline.coordinate_transform import radar_to_world
+from pipeline.coordinate_transform import remap_axes
 from pipeline.differential_analysis import segment_by_plane
 from pipeline.hazard_detection import run_dbscan
 from pipeline.classification import classify_hazards_v2
@@ -43,8 +43,7 @@ def process_frame_dbscan_only(pcd_frame, config, verbose=True):
         dict: render_dict with cluster and noise visualisation data
     """
 
-    # Stage 0: Radar-to-world coordinate transform
-    pcd_frame = radar_to_world(pcd_frame, config)
+    pcd_frame = remap_axes(pcd_frame)
     pcd_frame = _downsample_if_needed(pcd_frame, config)
 
     if verbose:
@@ -89,8 +88,7 @@ def process_frame(pcd_frame, config, parallel=True, verbose=True, baseline_z=Non
               Includes ``calibration_required`` (bool).
     """
 
-    # Stage 0: Radar-to-world coordinate transform (ADR-018)
-    pcd_frame = radar_to_world(pcd_frame, config)
+    pcd_frame = remap_axes(pcd_frame)
     pcd_frame = _downsample_if_needed(pcd_frame, config)
 
     # If uncalibrated, run DBSCAN-only and flag calibration_required
