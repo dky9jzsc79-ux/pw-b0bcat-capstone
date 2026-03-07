@@ -1,5 +1,5 @@
 """
-Radar-to-world axis remap for the IWR6843LEVM.
+Radar-to-world coordinate transform for the IWR6843LEVM.
 
 The IWR6843 firmware outputs point clouds with axes:
     x = elevation, y = range, z = azimuth
@@ -7,19 +7,24 @@ The IWR6843 firmware outputs point clouds with axes:
 The pipeline's world frame convention is:
     X = lateral (left-right), Y = forward (range), Z = up (height)
 
-This module applies a fixed permutation matrix to remap firmware
-axes into the world frame.  No tilt or inversion is applied — the
-sensor is assumed to be mounted level and right-side-up.
+For **standard** (right-side-up, level) mounting the transform is
+identity — simulated / test data is already in world frame.
 
-    X_world = z_radar   (azimuth  → lateral)
-    Y_world = y_radar   (range    → forward)
-    Z_world = x_radar   (elevation → up)
+For **inverted** (upside-down) mounting with a downward tilt angle θ
+the transform matrix (ADR-020) is:
+
+    R = [[ 0,    0,   -1 ],
+         [-sinθ, cosθ, 0 ],
+         [-cosθ,-sinθ, 0 ]]
+
+where θ = abs(tilt_deg).  The sensor sits at the world-frame origin;
+the ground plane appears at Z ≈ −height_m after calibration.
 """
 
 import numpy as np
 import open3d as o3d
 
-# Permutation matrix: firmware (x_elev, y_range, z_azim) → world (X_lat, Y_fwd, Z_up)
+# Legacy permutation matrix kept for backward compatibility.
 # fmt: off
 _AXIS_REMAP = np.array([
     [0.0, 0.0, 1.0],   # X_world = z_radar
@@ -29,14 +34,71 @@ _AXIS_REMAP = np.array([
 # fmt: on
 
 
-def remap_axes(pcd_frame: o3d.geometry.PointCloud) -> o3d.geometry.PointCloud:
-    """Remap firmware axes to the pipeline world frame in-place.
+def build_transform_matrix(tilt_deg: float, inverted: bool) -> np.ndarray:
+    """Build the 3×3 radar-to-world rotation matrix.
 
     Args:
-        pcd_frame: Open3D PointCloud in radar-native coordinates.
+        tilt_deg: Sensor tilt angle in degrees (negative = downward).
+        inverted: True when the sensor is mounted upside-down.
 
     Returns:
-        The same PointCloud with points (and normals) remapped.
+        3×3 numpy array.  Identity for standard mount; ADR-020 matrix
+        for inverted mount.
+    """
+    if not inverted:
+        return np.eye(3)
+
+    theta = np.radians(abs(tilt_deg))
+    s, c = np.sin(theta), np.cos(theta)
+    # fmt: off
+    return np.array([
+        [ 0.0,  0.0, -1.0],
+        [  -s,    c,  0.0],
+        [  -c,   -s,  0.0],
+    ])
+    # fmt: on
+
+
+def radar_to_world(pcd: o3d.geometry.PointCloud, config: dict) -> o3d.geometry.PointCloud:
+    """Transform a point cloud from radar-native to world frame in-place.
+
+    Reads ``config['sensor']['orientation']`` (``"standard"`` or
+    ``"inverted"``) and ``config['sensor']['tilt_deg']`` to select and
+    apply the appropriate rotation matrix.
+
+    Args:
+        pcd:    Open3D PointCloud in radar-native coordinates.
+        config: Pipeline configuration dictionary.
+
+    Returns:
+        The same PointCloud with points (and normals) rotated.
+    """
+    sensor = config["sensor"]
+    inverted = sensor["orientation"] == "inverted"
+    R = build_transform_matrix(sensor["tilt_deg"], inverted)
+
+    points = np.asarray(pcd.points)
+    if points.size == 0:
+        return pcd
+
+    # Identity fast path
+    if not inverted:
+        return pcd
+
+    pcd.points = o3d.utility.Vector3dVector(points @ R.T)
+
+    if pcd.has_normals():
+        normals = np.asarray(pcd.normals)
+        pcd.normals = o3d.utility.Vector3dVector(normals @ R.T)
+
+    return pcd
+
+
+def remap_axes(pcd_frame: o3d.geometry.PointCloud) -> o3d.geometry.PointCloud:
+    """Legacy axis remap — kept for backward compatibility.
+
+    Applies a fixed permutation (no tilt/inversion).  New code should
+    use :func:`radar_to_world` instead.
     """
     points = np.asarray(pcd_frame.points)
     if points.size == 0:

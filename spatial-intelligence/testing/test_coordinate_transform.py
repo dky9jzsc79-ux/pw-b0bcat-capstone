@@ -4,7 +4,7 @@ Unit tests for the radar-to-world coordinate transform (ADR-018).
 Validates the transform matrix and the radar_to_world() function
 for the LTV IWR6843LEVM inverted mounting configuration:
   - Firmware axes: x=elevation, y=range, z=azimuth
-  - Mounted upside-down, 26° downward tilt
+  - Mounted upside-down, 29° downward tilt
   - World frame: X=lateral, Y=forward, Z=up
 
 Usage:
@@ -27,8 +27,8 @@ from pipeline.coordinate_transform import build_transform_matrix, radar_to_world
 # Helpers
 # =============================================================================
 
-TILT_DEG = -26.0
-THETA = np.radians(26.0)  # positive for trig calculations
+TILT_DEG = -29.0
+THETA = np.radians(29.0)  # positive for trig calculations
 
 
 def _make_config(orientation: str = "inverted", tilt_deg: float = TILT_DEG) -> dict:
