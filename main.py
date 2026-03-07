@@ -309,8 +309,8 @@ Examples:
             print("  • Process each scene through the full pipeline")
             print("="*60)
             
-            # Load config for pipeline processing
-            config = load_config()
+            # Load config for pipeline processing (always reset from Defaults.json)
+            config = load_config(force_reset=True)
             
             from testing.test_visualizer import TestVisualizerGUI
             gui = TestVisualizerGUI(config, initial_scene=args.scene)
@@ -396,7 +396,7 @@ Examples:
     
     # Single-frame processing mode (no calibration in single-frame mode)
     print("\nLoading configuration...")
-    config = load_config()
+    config = load_config(force_reset=True)
     print("✓ Configuration loaded")
     
     print("\nLoading test data...")

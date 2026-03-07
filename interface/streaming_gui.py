@@ -56,7 +56,7 @@ class StreamingIntegratedGUI:
         self.last_update_time = time.time()
         
         # View mode state
-        self.view_mode = 'perspective'  # 'perspective', 'top_down', 'side_yz'
+        self.view_mode = 'top_down'  # 'perspective', 'top_down', 'side_yz'
         
         # Create main window
         self.root = tk.Tk()

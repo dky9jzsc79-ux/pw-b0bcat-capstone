@@ -2,11 +2,13 @@
     "_units": "All spatial values in meters (1.0 = 1 meter)",
     "sensor": {
         "height_m": 2.0,
+        "tilt_deg": -29.0,
+        "orientation": "inverted",
         "max_range_m": 30.0
     },
     "differential": {
         "calibration_frames": 10,
-        "calibration_y_max": 2.0
+        "calibration_y_max": 1.0
     },
     "dbscan": {
         "eps": 0.50,
