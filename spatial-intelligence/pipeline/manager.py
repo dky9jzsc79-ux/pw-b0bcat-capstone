@@ -43,7 +43,6 @@ def process_frame_dbscan_only(pcd_frame, config, verbose=True):
         dict: render_dict with cluster and noise visualisation data
     """
 
-    pcd_frame = remap_axes(pcd_frame)
     pcd_frame = _downsample_if_needed(pcd_frame, config)
 
     if verbose:

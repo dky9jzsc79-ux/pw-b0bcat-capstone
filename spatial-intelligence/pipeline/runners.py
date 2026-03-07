@@ -101,6 +101,7 @@ def run_continuous_mode_with_gui(
         pcd_frame = remap_axes(pcd_frame)
         initial_render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
     elif dbscan_only:
+        pcd_frame = remap_axes(pcd_frame)
         initial_render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=False)
     else:
         initial_render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False, baseline_z=baseline_z)
@@ -204,6 +205,7 @@ def run_continuous_mode_with_gui(
                             pcd_frame = remap_axes(pcd_frame)
                             render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
                         elif dbscan_only:
+                            pcd_frame = remap_axes(pcd_frame)
                             render_dict = process_frame_dbscan_only(pcd_frame, local_config, verbose=False)
                         else:
                             render_dict = process_frame(pcd_frame, local_config, parallel=parallel, verbose=False, baseline_z=local_baseline_z)
@@ -377,6 +379,7 @@ def run_continuous_mode(
                         pcd_frame = remap_axes(pcd_frame)
                         render_dict = generate_passthrough_render_dict(pcd_frame, verbose=False)
                     elif dbscan_only:
+                        pcd_frame = remap_axes(pcd_frame)
                         render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=False)
                     else:
                         render_dict = process_frame(pcd_frame, config, parallel=parallel, verbose=False, baseline_z=baseline_z)

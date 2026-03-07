@@ -21,6 +21,7 @@ import open3d as o3d
 
 # Import pipeline modules
 from pipeline.config_loader import load_config
+from pipeline.coordinate_transform import remap_axes
 from pipeline.manager import process_frame, process_frame_dbscan_only
 from pipeline.runners import run_continuous_mode, run_continuous_mode_with_gui
 
@@ -406,6 +407,7 @@ Examples:
     try:
         parallel = not args.sequential
         if args.dbscan_only:
+            pcd_frame = remap_axes(pcd_frame)
             render_dict = process_frame_dbscan_only(pcd_frame, config, verbose=True)
         else:
             render_dict = process_frame(pcd_frame, config, parallel=parallel)
