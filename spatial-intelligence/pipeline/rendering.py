@@ -129,7 +129,7 @@ def generate_render_dict(noise_PC, bounding_box_list, hazard_summary,
     return render_dict
 
 
-def generate_dbscan_only_render_dict(cluster_list, noise_PC, verbose=True):
+def generate_dbscan_only_render_dict(cluster_list, noise_PC, config, verbose=True):
     """
     Create a render dictionary from DBSCAN-only pipeline results.
 
@@ -137,18 +137,20 @@ def generate_dbscan_only_render_dict(cluster_list, noise_PC, verbose=True):
     detection.  All original points have been partitioned by DBSCAN into
     clusters (potential objects) and noise (unclustered points).
 
-    Each cluster gets a red axis-aligned bounding box identical to the rock
-    hazard boxes produced by the full pipeline.  All points (cluster and
-    noise) are rendered in grey.
+    Clusters are filtered by ``min_hazard_size`` (same rule as the calibrated
+    pipeline) so bounding-box behaviour is consistent across modes.
 
     Args:
         cluster_list: List of Open3D PointClouds (one per DBSCAN cluster).
         noise_PC: Open3D PointCloud of noise points (DBSCAN label -1).
+        config: Pipeline config dict (uses ``thresholds.min_hazard_size``).
         verbose: Print a short status line (default: True).
 
     Returns:
         dict: render_dict compatible with the streaming GUI.
     """
+    min_hazard_size = config.get('thresholds', {}).get('min_hazard_size', 0.20)
+
     # Collect all cluster points (rendered alongside noise in grey)
     all_point_arrays = []
     if len(noise_PC.points) > 0:
@@ -167,6 +169,12 @@ def generate_dbscan_only_render_dict(cluster_list, noise_PC, verbose=True):
         max_bound = np.asarray(bbox.get_max_bound())
         center = np.asarray(bbox.get_center())
         extent = bbox.get_extent()
+
+        # Apply same size filter as calibrated path
+        if extent[2] <= min_hazard_size or max(extent[0], extent[1]) <= min_hazard_size:
+            if verbose:
+                print(f"    cluster {idx}: FILTERED (< {min_hazard_size}m)")
+            continue
 
         bounding_box_list.append({
             'type': 'rock',

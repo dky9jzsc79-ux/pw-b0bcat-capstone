@@ -55,7 +55,7 @@ def process_frame_dbscan_only(pcd_frame, config, verbose=True):
 
     # Stage 6: Render dictionary (no ground plane / no negative hazards)
     render_dict = generate_dbscan_only_render_dict(
-        cluster_list, noise_PC, verbose=verbose)
+        cluster_list, noise_PC, config, verbose=verbose)
 
     if verbose:
         print("\n" + "="*60)
