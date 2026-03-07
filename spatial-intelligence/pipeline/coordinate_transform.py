@@ -1,46 +1,34 @@
 """
 Radar-to-world coordinate transform for the IWR6843LEVM.
 
-The IWR6843 firmware outputs point clouds with axes:
-    x = elevation, y = range, z = azimuth
+The IWR6843 firmware outputs point clouds with axes that map
+directly to the world frame without permutation:
 
-The pipeline's world frame convention is:
-    X = lateral (left-right), Y = forward (range), Z = up (height)
+    x = elevation  → X (height / up)
+    y = range      → Y (forward)
+    z = azimuth    → Z (lateral)
 
-For **standard** (right-side-up, level) mounting the transform is
-the axis permutation matrix (firmware axis order → world frame),
-without sign flips or tilt rotation.
+The transform applies a tilt rotation about the Z (azimuth) axis
+so that boresight returns at the configured downward angle produce
+correct height values.  For **inverted** (upside-down) mounting the
+elevation axis is also negated.
 
-For **inverted** (upside-down) mounting with a downward tilt angle θ
-the transform matrix (ADR-020) is:
+    Standard:   R_tilt only
+    Inverted:   negate x, then R_tilt
 
-    R = [[ 0,    0,   -1 ],
-         [-sinθ, cosθ, 0 ],
-         [-cosθ,-sinθ, 0 ]]
-
-where θ = abs(tilt_deg).  The sensor sits at the world-frame origin;
-the ground plane appears at Z ≈ −height_m after calibration.
+The sensor sits at the world-frame origin; the ground plane appears
+at X ≈ −height_m after calibration.
 """
 
 import numpy as np
 import open3d as o3d
 
-# Legacy permutation matrix kept for backward compatibility.
-# fmt: off
-_AXIS_REMAP = np.array([
-    [0.0, 0.0, 1.0],   # X_world = z_radar
-    [0.0, 1.0, 0.0],   # Y_world = y_radar
-    [1.0, 0.0, 0.0],   # Z_world = x_radar
-])
-# fmt: on
-
 
 def build_transform_matrix(tilt_deg: float, inverted: bool) -> np.ndarray:
     """Build the 3×3 radar-to-world rotation matrix.
 
-    Combines firmware axis remapping with tilt rotation.  For
-    **inverted** mounting the elevation and azimuth axes are also
-    sign-flipped (upside-down).
+    Applies tilt rotation about the Z (azimuth) axis.  For inverted
+    mounting the elevation (x) axis is negated before tilt.
 
     Args:
         tilt_deg: Sensor tilt angle in degrees (negative = downward).
@@ -53,21 +41,21 @@ def build_transform_matrix(tilt_deg: float, inverted: bool) -> np.ndarray:
     s, c = np.sin(theta), np.cos(theta)
 
     if inverted:
-        # ADR-020: axis remap + sign flips + tilt
+        # Negate x (upside-down) then tilt about Z
         # fmt: off
         return np.array([
-            [ 0.0,  0.0, -1.0],
-            [  -s,    c,  0.0],
-            [  -c,   -s,  0.0],
+            [-c, -s,  0.0],
+            [-s,  c,  0.0],
+            [ 0.0, 0.0, 1.0],
         ])
         # fmt: on
     else:
-        # Standard: axis remap + tilt (no sign flips)
+        # Tilt about Z only
         # fmt: off
         return np.array([
-            [ 0.0,  0.0,  1.0],
-            [   s,    c,  0.0],
-            [   c,   -s,  0.0],
+            [ c, -s,  0.0],
+            [ s,  c,  0.0],
+            [ 0.0, 0.0, 1.0],
         ])
         # fmt: on
 
@@ -122,22 +110,3 @@ def get_sensor_axes_world(config: dict) -> np.ndarray:
     # world = radar @ R.T  ⇒  e_i @ R.T = R.T[i,:] = R[:,i]
     # Returning R.T so each row is a sensor axis in world coords.
     return R.T
-
-
-def remap_axes(pcd_frame: o3d.geometry.PointCloud) -> o3d.geometry.PointCloud:
-    """Legacy axis remap — kept for backward compatibility.
-
-    Applies a fixed permutation (no tilt/inversion).  New code should
-    use :func:`radar_to_world` instead.
-    """
-    points = np.asarray(pcd_frame.points)
-    if points.size == 0:
-        return pcd_frame
-
-    pcd_frame.points = o3d.utility.Vector3dVector(points @ _AXIS_REMAP.T)
-
-    if pcd_frame.has_normals():
-        normals = np.asarray(pcd_frame.normals)
-        pcd_frame.normals = o3d.utility.Vector3dVector(normals @ _AXIS_REMAP.T)
-
-    return pcd_frame
