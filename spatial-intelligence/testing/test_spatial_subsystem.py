@@ -49,7 +49,7 @@ def get_test_config():
         "_units": "All spatial values in meters (1.0 = 1 meter)",
         "sensor": {
             "height_m": 2.0,
-            "tilt_deg": -26.0,
+            "tilt_deg": -29.0,
             "expected_ground_z_m": -2.0,
             "max_range_m": 30.0,
             "min_range_m": 2.19,
