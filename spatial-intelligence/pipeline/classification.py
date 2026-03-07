@@ -46,8 +46,8 @@ def classify_hazards(positive_cluster_list, crater_bboxes, config, verbose=True)
         bbox = cluster_pc.get_axis_aligned_bounding_box()
         extent = bbox.get_extent()
         
-        # Rock criteria: height AND width must exceed minimum hazard size (20cm)
-        is_rock = extent[2] > min_rock_height and max(extent[0], extent[1]) > min_rock_width
+        # Rock criteria: XY footprint must exceed minimum hazard size (20cm)
+        is_rock = max(extent[0], extent[1]) > min_rock_width
         
         if is_rock:
             rock_clusters.append({
@@ -147,7 +147,10 @@ def _clusters_to_bboxes(cluster_list, bbox_type, color, min_hazard_size, verbose
         extent = bbox.get_extent()
 
         if bbox_type == 'rock':
-            passes = extent[2] > min_hazard_size and max(extent[0], extent[1]) > min_hazard_size
+            # XY footprint only — the cluster's internal Z spread is NOT the
+            # object's physical height; sparse radar returns often produce a
+            # vertically tight cluster even for tall objects.
+            passes = max(extent[0], extent[1]) > min_hazard_size
         else:  # crater
             passes = max(extent[0], extent[1]) > min_hazard_size
 
