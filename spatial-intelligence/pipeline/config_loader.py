@@ -129,7 +129,7 @@ def reload_config() -> dict:
         )
     
     with open(PARAMETERS_PATH, 'r') as f:
-        cfg = _apply_sensor_defaults(_apply_stack_defaults(json.load(f)))
+        cfg = _apply_stack_defaults(json.load(f))
     tracking = cfg.get('tracking', {})
     print(f"[CONFIG RELOAD] Parameters.json re-read  "
           f"iou={tracking.get('iou_threshold','?')}  "
