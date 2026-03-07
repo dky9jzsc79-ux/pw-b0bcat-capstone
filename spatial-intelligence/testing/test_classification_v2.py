@@ -35,6 +35,7 @@ def _default_config():
     return {
         'thresholds': {'min_hazard_size': 0.20},
         'dbscan': {'eps': 0.50, 'min_points': 3},
+        'differential': {'calibration_y_max': 2.0},
     }
 
 
@@ -78,9 +79,9 @@ class TestClustersToBboxes:
 class TestClassifyHazardsV2:
 
     def test_rocks_and_craters(self):
-        """One rock cluster above plane, one crater cluster below."""
-        rock = _make_pcd([[0, 0, 1], [0.5, 0.5, 1.5], [0.3, 0.3, 1.2]])
-        crater = _make_pcd([[0, 0, -1], [0.5, 0.5, -1.5], [0.3, 0.3, -1.2]])
+        """One rock cluster above plane, one crater cluster below — both beyond Y=2."""
+        rock = _make_pcd([[0, 3, 1], [0.5, 3.5, 1.5], [0.3, 3.3, 1.2]])
+        crater = _make_pcd([[0, 3, -1], [0.5, 3.5, -1.5], [0.3, 3.3, -1.2]])
 
         bboxes, summary = classify_hazards_v2(
             [rock], [crater], 0.0, _default_config(), verbose=False)
@@ -101,7 +102,7 @@ class TestClassifyHazardsV2:
 
     def test_rocks_only(self):
         """Rocks above plane, no craters."""
-        rock = _make_pcd([[0, 0, 1], [0.5, 0.5, 1.5], [0.3, 0.3, 1.2]])
+        rock = _make_pcd([[0, 3, 1], [0.5, 3.5, 1.5], [0.3, 3.3, 1.2]])
         bboxes, summary = classify_hazards_v2(
             [rock], [], 0.0, _default_config(), verbose=False)
         types = [b['type'] for b in bboxes]
@@ -110,10 +111,58 @@ class TestClassifyHazardsV2:
 
     def test_bbox_schema(self):
         """Every bbox has all required keys."""
-        rock = _make_pcd([[0, 0, 1], [0.5, 0.5, 1.5], [0.3, 0.3, 1.2]])
+        rock = _make_pcd([[0, 3, 1], [0.5, 3.5, 1.5], [0.3, 3.3, 1.2]])
         bboxes, _ = classify_hazards_v2(
             [rock], [], 0.0, _default_config(), verbose=False)
         required_keys = {'type', 'min_bound', 'max_bound', 'center',
                          'extent', 'volume', 'color', 'track_id'}
         for bbox in bboxes:
             assert required_keys.issubset(bbox.keys()), f"Missing keys in {bbox}"
+
+
+# ===========================================================================
+# calibration_y_max filtering
+# ===========================================================================
+
+class TestCalibrationYMaxFilter:
+
+    def test_cluster_inside_cal_region_filtered(self):
+        """Cluster with centroid Y ≤ calibration_y_max is excluded."""
+        inside = _make_pcd([[0, 1, 1], [0.5, 1.5, 1.5], [0.3, 1.3, 1.2]])
+        bboxes, summary = classify_hazards_v2(
+            [inside], [], 0.0, _default_config(), verbose=False)
+        assert len(bboxes) == 0
+        assert summary['total_hazards'] == 0
+
+    def test_cluster_outside_cal_region_kept(self):
+        """Cluster with centroid Y > calibration_y_max is kept."""
+        outside = _make_pcd([[0, 3, 1], [0.5, 3.5, 1.5], [0.3, 3.3, 1.2]])
+        bboxes, summary = classify_hazards_v2(
+            [outside], [], 0.0, _default_config(), verbose=False)
+        assert len(bboxes) == 1
+        assert summary['num_rock_hazards'] == 1
+
+    def test_crater_inside_cal_region_filtered(self):
+        """Crater cluster inside calibration Y range is excluded."""
+        inside = _make_pcd([[0, 1, -1], [0.5, 1.5, -1.5], [0.3, 1.3, -1.2]])
+        bboxes, summary = classify_hazards_v2(
+            [], [inside], 0.0, _default_config(), verbose=False)
+        assert len(bboxes) == 0
+        assert summary['num_crater_hazards'] == 0
+
+    def test_mixed_inside_and_outside(self):
+        """Only the cluster beyond calibration_y_max gets a bbox."""
+        inside = _make_pcd([[0, 1, 1], [0.5, 1.5, 1.5], [0.3, 1.3, 1.2]])
+        outside = _make_pcd([[0, 4, 1], [0.5, 4.5, 1.5], [0.3, 4.3, 1.2]])
+        bboxes, summary = classify_hazards_v2(
+            [inside, outside], [], 0.0, _default_config(), verbose=False)
+        assert len(bboxes) == 1
+        assert summary['num_rock_hazards'] == 1
+
+    def test_clusters_to_bboxes_no_y_filter_without_param(self):
+        """Without calibration_y_max, clusters inside Y=2 are kept (pre-cal path)."""
+        inside = _make_pcd([[0, 1, 1], [0.5, 1.5, 1.5], [0.3, 1.3, 1.2]])
+        bboxes = _clusters_to_bboxes(
+            [inside], 'rock', [1, 0, 0], 0.20,
+            calibration_y_max=None, verbose=False)
+        assert len(bboxes) == 1
