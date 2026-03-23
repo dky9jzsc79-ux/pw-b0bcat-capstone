@@ -11,8 +11,8 @@
     "calibration_y_max": 1.0
   },
   "dbscan": {
-    "eps": 0.5,
-    "min_points": 1
+    "eps": 0.7243006993006994,
+    "min_points": 5
   },
   "thresholds": {
     "voxel_size": 0.5,
@@ -26,7 +26,7 @@
   },
   "tracking": {
     "enabled": true,
-    "iou_threshold": 0.3,
+    "iou_threshold": 0.013986013986013986,
     "ema_alpha": 0.6,
     "max_coast_frames": 2
   },
@@ -96,11 +96,11 @@
       "azimuth": 45
     }
   },
-  "updated_unix_s": 1772911865.8211007,
+  "updated_unix_s": 1774285775.4853103,
   "interface": {
     "dbscan": {
-      "epsilon_m": 0.5,
-      "min_points": 1
+      "epsilon_m": 0.7243006993006994,
+      "min_points": 5
     }
   }
 }
