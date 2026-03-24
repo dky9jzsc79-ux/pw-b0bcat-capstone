@@ -30,6 +30,10 @@
     "ema_alpha": 0.6,
     "max_coast_frames": 2
   },
+  "lighting": {
+    "enabled": true,
+    "sun_angle_deg": 90.0
+  },
   "visualization": {
     "axes_limits": {
       "x_min": -15.0,
