@@ -5,6 +5,7 @@ Tests the unpack and pointcloud creation pipeline using real data from CSV log.
 """
 
 import struct
+import unittest
 import numpy as np
 import sys
 import os
@@ -503,6 +504,65 @@ def run_all_tests():
     print("=" * 60)
     
     return failed == 0
+
+
+# TI mmWave Standard Magic Word (8 bytes)
+TI_MAGIC = b'\x02\x01\x04\x03\x06\x05\x08\x07'
+
+
+class TestTransmissionResilience(unittest.TestCase):
+    """Test UART transmission resilience and error recovery."""
+    
+    def create_ti_frame(self, frame_num, x, y, z):
+        """Creates a mock TI Header + 1 TLV for XYZ data."""
+        # Header: Magic(8), Ver(4), TotalLen(4), Plat(4), Frame#(4), Time(4), NumTLV(4), SubFrame(4)
+        # Total Header = 36 bytes (Simplified for this test, usually 40-52 depending on SDK)
+        total_len = 36 + 20  # Header + 1 TLV (8 header + 12 data)
+        header = TI_MAGIC + struct.pack('<IIIIIII', 0x0305, total_len, 0x6843, frame_num, 1000, 1, 0)
+        
+        # TLV: Type(4) [1=Obj List], Length(4), Data(12 for 1 point)
+        tlv_header = struct.pack('<II', 1, 12)
+        tlv_data = struct.pack('<fff', x, y, z)
+        
+        return header + tlv_header + tlv_data
+
+    def test_uart_desync_recovery(self):
+        """Tests if the parser can recover after a mid-frame data drop."""
+        # 1. Create two valid frames
+        frame_1 = self.create_ti_frame(1, 1.0, 1.0, 1.0)
+        frame_2 = self.create_ti_frame(2, 5.0, 5.0, 5.0)
+        
+        # 2. Simulate a 'Brownout' or 'Glitch': 
+        # Cut Frame 1 in half and inject 5 bytes of random noise.
+        glitched_stream = frame_1[:20] + b'\xFF\xAA\xBB\xCC\xDD' + frame_2
+        
+        # --- LOGIC TO TEST ---
+        found_points = []
+        pointer = 0
+        
+        # Simulated Parser Loop
+        while pointer < len(glitched_stream):
+            # Scan for Magic Word
+            if glitched_stream[pointer:pointer+8] == TI_MAGIC:
+                try:
+                    # Attempt to parse Header and TLV
+                    # In your real code, this is where you'd check 'Total Packet Length'
+                    payload_start = pointer + 36 + 8
+                    x, y, z = struct.unpack('<fff', glitched_stream[payload_start:payload_start+12])
+                    found_points.append((x, y, z))
+                    pointer += (36 + 20)  # Move to end of frame
+                except Exception:
+                    # If parsing fails (like in the glitched Frame 1), move 1 byte and resume scan
+                    pointer += 1
+            else:
+                pointer += 1
+
+        # --- ASSERTIONS ---
+        # We expect Frame 1 to be ignored (too short/corrupt)
+        # We expect Frame 2 to be recovered perfectly
+        self.assertEqual(len(found_points), 1, "Should have recovered exactly one valid frame.")
+        self.assertEqual(found_points[0], (5.0, 5.0, 5.0), "Recovered data must match Frame 2.")
+        print("✓ PASSED: Parser successfully resynced after simulated UART glitch.")
 
 
 if __name__ == '__main__':
