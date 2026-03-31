@@ -76,6 +76,7 @@ class StreamingIntegratedGUI:
         self._create_view_mode_selector()
         self._create_stacking_controls()
         self._create_parameter_panel()
+        self._create_lighting_panel()
         self._create_summary_panel()
         self._create_status_bar()
         
@@ -484,6 +485,118 @@ class StreamingIntegratedGUI:
 
         write_config_debounced(self.root, self.config)
     
+    # ------------------------------------------------------------------
+    # Lighting Array Panel
+    # ------------------------------------------------------------------
+
+    _LIGHT_LABELS = [
+        ("High Spot L", "high_spot_l"),
+        ("High Spot R", "high_spot_r"),
+        ("Low Spot L",  "low_spot_l"),
+        ("Low Spot R",  "low_spot_r"),
+        ("Far Flood L", "far_flood_l"),
+        ("Far Flood R", "far_flood_r"),
+        ("Close Fl. L", "close_flood_l"),
+        ("Close Fl. R", "close_flood_r"),
+    ]
+
+    def _create_lighting_panel(self):
+        """Create the lighting-array status panel with sun-angle slider and 8 indicators."""
+        light_group = ttk.LabelFrame(self.control_content, text="Lighting Array", padding=10)
+        light_group.pack(fill=tk.X, padx=10, pady=10)
+
+        # Sun-angle slider
+        ttk.Label(light_group, text="Sun Angle (°)", font=('Arial', 9, 'bold')).pack(
+            anchor=tk.W, pady=(0, 2)
+        )
+
+        initial_sun = self.config.get("lighting", {}).get("sun_angle_deg", 90.0)
+        self.var_sun_angle = tk.DoubleVar(value=initial_sun)
+
+        sun_scale = ttk.Scale(
+            light_group, from_=0, to=180, orient="horizontal",
+            variable=self.var_sun_angle, command=self._on_sun_angle_change,
+            style='Thick.Horizontal.TScale', length=300
+        )
+        sun_scale.pack(fill=tk.X, pady=(0, 2))
+
+        self.sun_angle_value_label = ttk.Label(
+            light_group, text=f"{initial_sun:.0f}°  (SIDE_LIT)",
+            font=('Arial', 10)
+        )
+        self.sun_angle_value_label.pack(anchor=tk.W, pady=(0, 8))
+
+        # 8 light indicators in a 4-row × 2-col grid
+        indicator_frame = tk.Frame(light_group, bg='#2b2b2b')
+        indicator_frame.pack(fill=tk.X, pady=4)
+
+        self._light_indicators = {}  # key -> (canvas, oval_id, pct_label)
+        radius = 14
+        size = radius * 2 + 4
+
+        for idx, (label_text, key) in enumerate(self._LIGHT_LABELS):
+            row, col = divmod(idx, 2)
+
+            cell = tk.Frame(indicator_frame, bg='#2b2b2b')
+            cell.grid(row=row, column=col, padx=8, pady=4, sticky='w')
+
+            canvas = tk.Canvas(cell, width=size, height=size,
+                               bg='#2b2b2b', highlightthickness=0)
+            canvas.pack(side=tk.LEFT, padx=(0, 4))
+            oval = canvas.create_oval(2, 2, size - 2, size - 2,
+                                      fill='#3a3a3a', outline='#555555')
+
+            info_frame = tk.Frame(cell, bg='#2b2b2b')
+            info_frame.pack(side=tk.LEFT)
+            tk.Label(info_frame, text=label_text, fg='#cccccc', bg='#2b2b2b',
+                     font=('Arial', 8)).pack(anchor=tk.W)
+            pct_label = tk.Label(info_frame, text="0%", fg='#888888',
+                                 bg='#2b2b2b', font=('Arial', 9, 'bold'))
+            pct_label.pack(anchor=tk.W)
+
+            self._light_indicators[key] = (canvas, oval, pct_label)
+
+    def _on_sun_angle_change(self, *_):
+        """Persist sun-angle slider value to config."""
+        angle = float(self.var_sun_angle.get())
+        if "lighting" not in self.config:
+            self.config["lighting"] = {}
+        self.config["lighting"]["sun_angle_deg"] = angle
+
+        # Derive state label for display
+        if angle <= 45:
+            state = "ECLIPSED"
+        elif angle <= 135:
+            state = "SIDE_LIT"
+        else:
+            state = "BACKLIT"
+        self.sun_angle_value_label.config(text=f"{angle:.0f}°  ({state})")
+
+        write_config_debounced(self.root, self.config)
+
+    def _update_lighting_indicators(self):
+        """Refresh the 8 light-indicator circles from the current render_dict."""
+        light_state = {}
+        if self.current_render_dict:
+            light_state = self.current_render_dict.get('light_array_state', {})
+
+        for key, (canvas, oval, pct_label) in self._light_indicators.items():
+            pwm = light_state.get(key, 0.0)
+            pct = int(round(pwm * 100))
+
+            if pwm > 0.01:
+                # Interpolate grey→yellow based on PWM
+                r = int(60 + 195 * pwm)
+                g = int(60 + 195 * pwm)
+                b = int(60)
+                fill = f'#{r:02x}{g:02x}{b:02x}'
+                pct_label.config(text=f"{pct}%", fg='#ffdd44')
+            else:
+                fill = '#3a3a3a'
+                pct_label.config(text="0%", fg='#888888')
+
+            canvas.itemconfig(oval, fill=fill)
+
     def _create_summary_panel(self):
         """Create hazard summary display."""
         summary_group = ttk.LabelFrame(self.control_content, text="Current Hazards", padding=10)
@@ -800,6 +913,9 @@ Rocks: {summary['num_rock_hazards']}"""
 
             # Update calibration panel
             self._update_calibration_display()
+
+            # Update lighting array indicators
+            self._update_lighting_indicators()
             
         except Exception as e:
             print(f"Update loop error: {e}")
