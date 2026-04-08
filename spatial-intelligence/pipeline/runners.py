@@ -14,8 +14,28 @@ from pipeline.hazard_tracker import HazardTracker
 from pipeline.differential_analysis import capture_ground_z, build_baseline_z
 from pipeline.hazard_detection import run_dbscan
 
-
 _PROJECT_ROOT = Path(__file__).parent.parent.parent  # spatial-intelligence/../ = project root
+
+# Lighting array plugin — imported lazily so the pipeline works even if the
+# lighting-array package is missing (e.g. in test-only environments).
+sys.path.insert(0, str(_PROJECT_ROOT / "lighting-array"))
+try:
+    from light_array_plugin import compute_light_states as _compute_lights
+except ImportError:
+    _compute_lights = None
+
+
+def _apply_lighting(render_dict, config):
+    """Compute lighting array state and inject into render_dict."""
+    if _compute_lights is None:
+        return
+    lighting_cfg = config.get("lighting", {})
+    if not lighting_cfg.get("enabled", False):
+        return
+    sun_angle = lighting_cfg.get("sun_angle_deg", 90.0)
+    max_range = config.get("sensor", {}).get("max_range_m", 30.0)
+    bboxes = render_dict.get("bounding_boxes", [])
+    render_dict["light_array_state"] = _compute_lights(bboxes, sun_angle, max_range)
 
 def run_continuous_mode_with_gui(
     pcd_path,
@@ -108,6 +128,7 @@ def run_continuous_mode_with_gui(
     # Apply temporal tracking to initial frame bboxes
     if 'bounding_boxes' in initial_render_dict:
         initial_render_dict['bounding_boxes'] = tracker.update(initial_render_dict['bounding_boxes'])
+    _apply_lighting(initial_render_dict, config)
     render_queue.put(initial_render_dict)
     
     # Start producer thread with pause_event
@@ -213,6 +234,9 @@ def run_continuous_mode_with_gui(
                         # Apply temporal tracking to bboxes
                         if 'bounding_boxes' in render_dict:
                             render_dict['bounding_boxes'] = tracker.update(render_dict['bounding_boxes'])
+
+                        # Compute lighting array state
+                        _apply_lighting(render_dict, local_config)
 
                         # Push to render queue (non-blocking)
                         try:
@@ -388,6 +412,9 @@ def run_continuous_mode(
                     # Apply temporal tracking to bboxes
                     if 'bounding_boxes' in render_dict:
                         render_dict['bounding_boxes'] = tracker.update(render_dict['bounding_boxes'])
+
+                    # Compute lighting array state
+                    _apply_lighting(render_dict, config)
 
                     # Push result to render queue (non-blocking - discard if full)
                     try:
