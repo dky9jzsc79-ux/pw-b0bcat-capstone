@@ -66,6 +66,7 @@ DEFAULT_CONFIG_FILE = os.path.join('DSP_cfg', 'xwr68xx_profile_2026_03_03T16_40_
 csv_file = None
 csv_writer = None
 csv_filename = None
+csv_frame_counter = 0
 
 # Constants
 maxBufferSize = 2**15
@@ -132,7 +133,7 @@ def initCsvLogging(output_dir=None):
         python read_tlv_terminal.py --log
         python read_tlv_terminal.py --log --csv-dir ./radar_data
     """
-    global csv_file, csv_writer, csv_filename
+    global csv_file, csv_writer, csv_filename, csv_frame_counter
 
     target_dir = output_dir or os.getcwd()
     os.makedirs(target_dir, exist_ok=True)
@@ -141,6 +142,7 @@ def initCsvLogging(output_dir=None):
     csv_filename = os.path.join(target_dir, basename)
     csv_file = open(csv_filename, 'w', newline='')
     csv_writer = csv.writer(csv_file)
+    csv_frame_counter = 0
 
     # Write header row
     headers = ['Timestamp', 'Frame', 'ObjIdx', 'X(m)', 'Y(m)', 'Z(m)', 'V(m/s)', 
@@ -152,19 +154,29 @@ def initCsvLogging(output_dir=None):
 
 def logToCsv(frameNum, numDetObj, detectedX_array, detectedY_array, detectedZ_array,
              detectedV_array, detectedRange_array, detectedAzimuth_array,
-             detectedElevation_array
-             # , detectedSNR_array, detectedNoise_array  # Deprecated: TLV type 7 no longer produced
+             detectedElevation_array, detectedSNR_array=None,
+             detectedNoise_array=None
              ):
     """Log detected objects to CSV file."""
+    global csv_frame_counter
+
     if csv_writer is None:
         return
     
-    timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]
+    timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')
+    frame_id = csv_frame_counter if frameNum is None else frameNum
     
     for i in range(numDetObj):
+        snr_value = ''
+        noise_value = ''
+        if detectedSNR_array is not None and i < len(detectedSNR_array):
+            snr_value = int(detectedSNR_array[i])
+        if detectedNoise_array is not None and i < len(detectedNoise_array):
+            noise_value = int(detectedNoise_array[i])
+
         row = [
             timestamp,
-            frameNum,
+            frame_id,
             i,
             round(detectedX_array[i], 3),
             round(detectedY_array[i], 3),
@@ -172,11 +184,13 @@ def logToCsv(frameNum, numDetObj, detectedX_array, detectedY_array, detectedZ_ar
             round(detectedV_array[i], 3),
             round(detectedRange_array[i], 3),
             round(detectedAzimuth_array[i], 2),
-            round(detectedElevation_array[i], 2)
-            # , int(detectedSNR_array[i])  # Deprecated: TLV type 7 no longer produced
-            # , int(detectedNoise_array[i])  # Deprecated: TLV type 7 no longer produced
+            round(detectedElevation_array[i], 2),
+            snr_value,
+            noise_value,
         ]
         csv_writer.writerow(row)
+
+    csv_frame_counter += 1
 
 def to_xyz_array(x, y, z):
     """Return an (N,3) float32 array from x/y/z lists."""
@@ -223,10 +237,12 @@ class UartFrameProducer:
     """
 
     def __init__(self, config_file: str, cli_port: str = '/dev/ttyACM0',
-                 data_port: str = '/dev/ttyACM1', csv_dir: str = None):
+                 data_port: str = '/dev/ttyACM1', csv_dir: str = None,
+                 enable_logging: bool = False):
         self.config_file = config_file
         self.cli_port = cli_port
         self.data_port = data_port
+        self.enable_logging = enable_logging
         self.csv_dir = csv_dir
         self.running = False
 
@@ -245,7 +261,7 @@ class UartFrameProducer:
                 f"(config={self.config_file}): {e}"
             ) from e
         configParameters = parseConfigFile(self.config_file)
-        if self.csv_dir is not None:
+        if self.enable_logging:
             initCsvLogging(output_dir=self.csv_dir)
         self.running = True
         frames_produced = 0
@@ -275,7 +291,7 @@ class UartFrameProducer:
                 CLIport.close()
             if Dataport is not None:
                 Dataport.close()
-            if self.csv_dir is not None:
+            if self.enable_logging:
                 saveCsvLog()
 
     def stop(self):
@@ -285,10 +301,12 @@ class UartFrameProducer:
 
 def saveCsvLog():
     """Save and close the CSV log file."""
-    global csv_file, csv_filename
+    global csv_file, csv_writer, csv_filename
     
     if csv_file is not None:
         csv_file.close()
+        csv_file = None
+        csv_writer = None
         print(f"Data saved to: {csv_filename}")
 
 def commitCsvLog():
@@ -471,10 +489,10 @@ def readAndParseData(Dataport, configParameters):
                               )
                     
                     # Log to CSV if enabled
-                    logToCsv(subFrameNumber, numDetObj, detectedX_array, detectedY_array,
+                    logToCsv(None, numDetObj, detectedX_array, detectedY_array,
                              detectedZ_array, detectedV_array, detectedRange_array,
-                             detectedAzimuth_array, detectedElevation_array
-                             # , detectedSNR_array, detectedNoise_array  # Deprecated: TLV type 7 no longer produced
+                             detectedAzimuth_array, detectedElevation_array,
+                             detectedSNR_array, detectedNoise_array
                              )
                 else:
                     print("Error parsing frame")
