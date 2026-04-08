@@ -16,13 +16,18 @@ from pipeline.hazard_detection import run_dbscan
 
 _PROJECT_ROOT = Path(__file__).parent.parent.parent  # spatial-intelligence/../ = project root
 
-# Lighting array plugin — imported lazily so the pipeline works even if the
-# lighting-array package is missing (e.g. in test-only environments).
+# Lazy imports — keep the pipeline functional when optional packages are absent.
 sys.path.insert(0, str(_PROJECT_ROOT / "lighting-array"))
+sys.path.insert(0, str(_PROJECT_ROOT / "end-to-end"))
 try:
     from light_array_plugin import compute_light_states as _compute_lights
 except ImportError:
     _compute_lights = None
+
+try:
+    from frame_recorder import FrameRecorder as _FrameRecorder
+except ImportError:
+    _FrameRecorder = None
 
 
 def _apply_lighting(render_dict, config):
@@ -45,7 +50,8 @@ def run_continuous_mode_with_gui(
     config_reload_interval=5.0,
     producer=None,
     passthrough=False,
-    dbscan_only=False
+    dbscan_only=False,
+    sensor_cfg=None,
 ):
     """
     Run continuous streaming mode with real-time GUI visualization.
@@ -61,6 +67,7 @@ def run_continuous_mode_with_gui(
         passthrough: If True, render raw PointCloud frames without pipeline processing.
         dbscan_only: If True, skip ground plane and negative hazard detection;
                      only coordinate transform, DBSCAN, and rendering are executed.
+        sensor_cfg: Path to the DSP .cfg file used (written into recording manifests).
     """
     
     print("\n" + "="*60)
@@ -102,6 +109,22 @@ def run_continuous_mode_with_gui(
         'baseline_z': None,
         'message': '',
     }
+
+    # Shared recording state between consumer thread and GUI
+    # Keys:
+    #   active (bool)          – True while recording frames
+    #   start_requested (bool) – GUI sets True to begin recording
+    #   stop_requested (bool)  – GUI sets True to finalise recording
+    #   frames_recorded (int)  – counter displayed in GUI
+    #   manifest_path (str|None) – path to generated manifest after stop
+    recording_state = {
+        'active': False,
+        'start_requested': False,
+        'stop_requested': False,
+        'frames_recorded': 0,
+        'manifest_path': None,
+    }
+    recorder = _FrameRecorder() if _FrameRecorder is not None else None
     
     # Load initial configuration
     config = load_config()
@@ -177,7 +200,30 @@ def run_continuous_mode_with_gui(
                         if not stacker.is_ready():
                             continue  # Buffer filling - wait for 8 frames
                         pcd_frame = stacker.drain()
-                    
+
+                    # ---- Recording ----
+                    if recorder is not None:
+                        if recording_state.get('start_requested'):
+                            recording_state['start_requested'] = False
+                            recording_state['manifest_path'] = None
+                            recorder.start(metadata={
+                                'baseline_z': local_baseline_z,
+                                'pipeline_config': local_config,
+                                'sensor_cfg': sensor_cfg or '',
+                            })
+                            recording_state['active'] = True
+                            recording_state['frames_recorded'] = 0
+
+                        if recording_state.get('active'):
+                            recorder.record_frame(pcd_frame)
+                            recording_state['frames_recorded'] = recorder.frame_count
+
+                        if recording_state.get('stop_requested'):
+                            recording_state['stop_requested'] = False
+                            manifest_path = recorder.stop()
+                            recording_state['active'] = False
+                            recording_state['manifest_path'] = str(manifest_path) if manifest_path else None
+
                     # ---- Calibration frame collection ----
                     if calibration_state['requested'] and not calibration_state['collecting']:
                         # Start a new calibration run
@@ -285,11 +331,15 @@ def run_continuous_mode_with_gui(
     
     try:
         from interface.streaming_gui import launch_streaming_gui
-        launch_streaming_gui(render_queue, config, initial_render_dict, pause_event, stacker, calibration_state)
+        launch_streaming_gui(render_queue, config, initial_render_dict, pause_event, stacker, calibration_state, recording_state)
     except KeyboardInterrupt:
         print("\nShutdown requested...")
     finally:
         stop_event.set()
+        # Finalise any in-progress recording
+        if recorder is not None and recording_state.get('active'):
+            recorder.stop()
+            recording_state['active'] = False
         producer.stop()
         # Wait for threads
         producer_thread.join(timeout=2.0)

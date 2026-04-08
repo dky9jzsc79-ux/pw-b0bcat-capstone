@@ -31,6 +31,14 @@ case "$1" in
         shift
         python -m pytest test_e2e_latency.py -v -s --save-plots "$@"
         ;;
+    accuracy)
+        shift
+        python -m pytest test_e2e_accuracy.py -v -s "$@"
+        ;;
+    accuracy-plots)
+        shift
+        python plot_e2e_accuracy.py "$@"
+        ;;
     *)
         # Pass everything through to pytest
         python -m pytest -v -s --save-plots "$@"
