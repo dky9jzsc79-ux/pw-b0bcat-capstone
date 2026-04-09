@@ -29,7 +29,7 @@ class StreamingIntegratedGUI:
     as frames are processed by the pipeline.
     """
     
-    def __init__(self, render_queue, config, initial_render_dict=None, pause_event=None, stacker=None, calibration_state=None):
+    def __init__(self, render_queue, config, initial_render_dict=None, pause_event=None, stacker=None, calibration_state=None, recording_state=None):
         """
         Initialize streaming GUI.
         
@@ -40,6 +40,7 @@ class StreamingIntegratedGUI:
             pause_event: Optional threading.Event to control producer pause state
             stacker: Optional FrameStacker instance for buffer depth display
             calibration_state: Shared dict for baseline calibration control
+            recording_state: Shared dict for recording control
         """
         self.render_queue = render_queue
         self.config = config
@@ -47,6 +48,7 @@ class StreamingIntegratedGUI:
         self.pause_event = pause_event
         self.stacker = stacker
         self.calibration_state = calibration_state or {}
+        self.recording_state = recording_state or {}
         
         # Streaming state
         self.running = True
@@ -72,6 +74,7 @@ class StreamingIntegratedGUI:
         self._create_main_layout()
         self._create_visualization_panel()
         self._create_control_panel()
+        self._create_recording_panel()
         self._create_calibration_panel()
         self._create_view_mode_selector()
         self._create_stacking_controls()
@@ -212,6 +215,72 @@ class StreamingIntegratedGUI:
         )
         instructions.pack(pady=10)
     
+    def _create_recording_panel(self):
+        """Create recording controls for accuracy test data capture."""
+        rec_group = ttk.LabelFrame(self.control_content, text="Record for Accuracy Test", padding=10)
+        rec_group.pack(fill=tk.X, padx=10, pady=10)
+
+        self.rec_status_label = ttk.Label(
+            rec_group, text="⏹ Not recording",
+            font=('Arial', 10, 'bold'), foreground='gray'
+        )
+        self.rec_status_label.pack(pady=(0, 5))
+
+        self.rec_frames_label = ttk.Label(
+            rec_group, text="",
+            font=('Arial', 9), foreground='gray'
+        )
+        self.rec_frames_label.pack(pady=(0, 5))
+
+        self.record_button = ttk.Button(
+            rec_group,
+            text="⏺ Start Recording",
+            command=self._toggle_recording,
+            width=18,
+        )
+        self.record_button.pack(pady=5)
+
+        ttk.Label(
+            rec_group,
+            text="Records raw frames to CSV\nand generates a manifest stub\nfor the accuracy test.",
+            font=('Arial', 9),
+            foreground='gray',
+        ).pack(anchor=tk.W)
+
+    def _toggle_recording(self):
+        """Handle record button toggle."""
+        rs = self.recording_state
+        if not rs:
+            return
+        if rs.get('active'):
+            # Stop recording
+            rs['stop_requested'] = True
+            self.record_button.config(state=tk.DISABLED)
+        else:
+            # Start recording
+            rs['start_requested'] = True
+            self.record_button.config(state=tk.DISABLED)
+
+    def _update_recording_display(self):
+        """Update recording panel from shared state (called from GUI update loop)."""
+        rs = self.recording_state
+        if not rs:
+            return
+        if rs.get('active'):
+            n = rs.get('frames_recorded', 0)
+            self.rec_status_label.config(text="⏺ Recording...", foreground='#cc0000')
+            self.rec_frames_label.config(text=f"Frames: {n}")
+            self.record_button.config(state=tk.NORMAL, text="⏹ Stop Recording")
+        elif rs.get('manifest_path'):
+            mp = rs['manifest_path']
+            self.rec_status_label.config(text="✓ Saved", foreground='#006600')
+            self.rec_frames_label.config(text=str(mp))
+            self.record_button.config(state=tk.NORMAL, text="⏺ Start Recording")
+        else:
+            self.rec_status_label.config(text="⏹ Not recording", foreground='gray')
+            self.rec_frames_label.config(text="")
+            self.record_button.config(state=tk.NORMAL, text="⏺ Start Recording")
+
     def _create_calibration_panel(self):
         """Create calibration baseline controls."""
         cal_group = ttk.LabelFrame(self.control_content, text="Calibration Baseline", padding=10)
@@ -914,6 +983,9 @@ Rocks: {summary['num_rock_hazards']}"""
             # Update calibration panel
             self._update_calibration_display()
 
+            # Update recording panel
+            self._update_recording_display()
+
             # Update lighting array indicators
             self._update_lighting_indicators()
             
@@ -935,7 +1007,7 @@ Rocks: {summary['num_rock_hazards']}"""
         self.root.mainloop()
 
 
-def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_event=None, stacker=None, calibration_state=None):
+def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_event=None, stacker=None, calibration_state=None, recording_state=None):
     """
     Launch streaming integrated GUI.
     
@@ -946,8 +1018,9 @@ def launch_streaming_gui(render_queue, config, initial_render_dict=None, pause_e
         pause_event: Optional threading.Event to control producer pause state
         stacker: Optional FrameStacker instance for buffer depth display
         calibration_state: Optional shared dict for baseline calibration control
+        recording_state: Optional shared dict for recording control
     """
-    gui = StreamingIntegratedGUI(render_queue, config, initial_render_dict, pause_event, stacker, calibration_state)
+    gui = StreamingIntegratedGUI(render_queue, config, initial_render_dict, pause_event, stacker, calibration_state, recording_state)
     gui.run()
 
 

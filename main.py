@@ -220,6 +220,14 @@ Examples:
     )
     
     args = parser.parse_args()
+
+    if args.log and not args.live:
+        print("❌ ERROR: --log requires --live")
+        return 1
+
+    if args.csv_dir and not args.log:
+        print("❌ ERROR: --csv-dir requires --log")
+        return 1
     
     # Validate --live flag usage
     if args.live and not (args.continuous or args.continuous_gui):
@@ -247,6 +255,7 @@ Examples:
 
     # Build live producer if requested
     live_producer = None
+    sensor_cfg_path = None
     if args.live:
         try:
             sys.path.insert(0, str(_PROJECT_ROOT / "data-link"))
@@ -255,11 +264,13 @@ Examples:
                 _PROJECT_ROOT / "DSP_cfg"
                 / "xwr68xx_profile_2026_03_03T16_40_40_382_high_resolution.cfg"
             )
+            sensor_cfg_path = config_file
             live_producer = UartFrameProducer(
                 config_file=config_file,
                 cli_port=args.cli_port,
                 data_port=args.data_port,
-                csv_dir=args.csv_dir if args.log else None,
+                enable_logging=args.log,
+                csv_dir=args.csv_dir,
             )
             print(f"✓ Live UART producer configured (config={config_file})")
             if args.log:
@@ -358,7 +369,8 @@ Examples:
                 config_reload_interval=5.0,
                 producer=live_producer,
                 passthrough=args.passthrough,
-                dbscan_only=args.dbscan_only
+                dbscan_only=args.dbscan_only,
+                sensor_cfg=sensor_cfg_path,
             )
             return 0
         except KeyboardInterrupt:
