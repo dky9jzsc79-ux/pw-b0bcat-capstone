@@ -1,0 +1,22 @@
+{
+  "csv_file": "radar_log_20260409_194442.csv",
+  "description": "TODO: describe the scene (e.g. 'cardboard box at 4 m')",
+  "baseline_z": null,
+  "sensor_cfg": "New30m.cfg",
+  "pipeline_parameters": {
+    "dbscan_eps": 0.5,
+    "dbscan_min_points": 1,
+    "voxel_size": 0.5,
+    "min_hazard_size": 0.01,
+    "sensor_height_m": 0.5,
+    "tracking_enabled": true
+  },
+  "recorded_frames": 34,
+  "objects": [
+    {
+      "type": "rock",
+      "material": "TODO",
+      "approx_distance_m": 0.0
+    }
+  ]
+}
