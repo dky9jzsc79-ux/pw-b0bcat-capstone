@@ -316,23 +316,29 @@ class TestE2ELatencyScaling:
         plt.close(fig_r)
         print(f"  Plot saved → {path_r}")
 
-        # ── Total Average Latency (processing + rendering stacked) ────
-        fig_t, ax_t = plt.subplots(figsize=(10, 5.5))
-        total = processing + rend
-        ax_t.bar(x, processing, w, color=C2_CALCOLOR, alpha=0.85,
-                 edgecolor=C2_CALCOLOR, linewidth=0.5, label="Processing")
-        ax_t.bar(x, rend, w, bottom=processing, color=C2_TRACK, alpha=0.75,
-                 edgecolor=C2_TRACK, linewidth=0.5, label="Rendering")
-        # Trendline on combined total
-        z_t = np.polyfit(x, total, 2)
-        x_smooth = np.linspace(x[0], x[-1], 200)
-        ax_t.plot(x_smooth, np.polyval(z_t, x_smooth), '-', color=C2_EMPHTEXT,
-                  linewidth=2.5, alpha=0.5, zorder=6, label="Trend")
-        ax_t.set_title("Total Average Latency vs Point Density", fontsize=18,
-                       fontweight="bold", color=C2_BOXCOLOR, pad=12)
-        _style_ax(ax_t, C2_BOXCOLOR)
-        plt.tight_layout()
-        path_t = os.path.join(conftest.PLOT_DIR, "total_avg_latency.png")
-        fig_t.savefig(path_t, dpi=200, bbox_inches="tight")
-        plt.close(fig_t)
-        print(f"  Plot saved → {path_t}")
+        # ── Total Average Latency (processing + rendering side-by-side) ─
+        with plt.xkcd():
+            fig_t, ax_t = plt.subplots(figsize=(10, 5.5))
+            total = processing + rend
+            half = w / 2
+            ax_t.bar(x - half, processing, half, color=C2_CALCOLOR, alpha=0.85,
+                     label="Pipeline")
+            ax_t.bar(x + half, rend, half, color=C2_TRACK, alpha=0.75,
+                     label="Rendering")
+            # Trendline on combined total
+            z_t = np.polyfit(x, total, 2)
+            if z_t[0] < 0:          # force concave-up (expected for compute scaling)
+                z_t = np.polyfit(x, total, 1)   # fall back to linear
+            x_smooth = np.linspace(x[0], x[-1], 200)
+            ax_t.plot(x_smooth, np.polyval(z_t, x_smooth), '-', color=C2_EMPHTEXT,
+                      linewidth=2.5, alpha=0.5, zorder=6, label="Trend (total)")
+            ax_t.set_title("Raspberry Pi Processing Latency vs Point Density",
+                           fontsize=18, fontweight="bold", color=C2_CALCOLOR, pad=12)
+            _style_ax(ax_t, C2_BOXCOLOR)
+            ax_t.legend(fontsize=12, loc="right", bbox_to_anchor=(1.0, 0.35),
+                        framealpha=0.9, edgecolor=C2_BOXCOLOR)
+            plt.tight_layout()
+            path_t = os.path.join(conftest.PLOT_DIR, "total_avg_latency.png")
+            fig_t.savefig(path_t, dpi=200, bbox_inches="tight")
+            plt.close(fig_t)
+            print(f"  Plot saved → {path_t}")

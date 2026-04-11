@@ -1,6 +1,6 @@
 {
   "csv_file": "radar_log_20260409_194658.csv",
-  "description": "TODO: describe the scene (e.g. 'cardboard box at 4 m')",
+  "description": "Whiteboard at 25 m",
   "baseline_z": null,
   "sensor_cfg": "New30m.cfg",
   "pipeline_parameters": {
@@ -15,8 +15,10 @@
   "objects": [
     {
       "type": "rock",
-      "material": "TODO",
-      "approx_distance_m": 0.0
+      "material": "whiteboard on wheels",
+      "approx_distance_m": 25.0,
+      "physical_dimensions_m": [1.52, 0.10, 1.22],
+      "notes": "Whiteboard on wheels, 5' x 4'"
     }
   ]
 }

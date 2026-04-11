@@ -127,6 +127,7 @@ def plot_best_range():
         else:
             res_min[i] = t2_res_min[i]          # beyond Table 1 coverage
 
+    plt.xkcd()
     fig, ax = plt.subplots(figsize=(10, 5.5))
     fig.patch.set_facecolor("white")
 
@@ -142,13 +143,13 @@ def plot_best_range():
     for x, ymin, ymax in zip(max_range, res_min * 100, res_max * 100):
         ax.text(x, ymax + 1.2, f"{ymax:.1f}", ha="center", fontsize=9,
                 fontweight="bold", color=C2_TRACK)
-        ax.text(x, ymin - 2.0, f"{ymin:.1f}", ha="center", fontsize=9,
+        ax.text(x, ymin - 3.5, f"{ymin:.1f}", ha="center", fontsize=9,
                 fontweight="bold", color=C2_CALCOLOR)
 
     ax.set_xlabel("Maximum Range (m)", fontsize=15, fontweight="bold")
     ax.set_ylabel("Range Resolution (cm)", fontsize=15, fontweight="bold")
-    ax.set_ylim(0, 65)
-    ax.set_title("Achievable Resolution vs Maximum Range  (IWR6843)",
+    ax.set_ylim(-6, 65)
+    ax.set_title("Achievable Resolution vs Maximum Range",
                  fontsize=18, fontweight="bold", color=C2_TRACK, pad=12)
     _poster_style(ax)
 
@@ -156,6 +157,7 @@ def plot_best_range():
     path = PLOT_DIR / "best_range.png"
     fig.savefig(path, dpi=200, bbox_inches="tight", facecolor="white")
     plt.close(fig)
+    plt.rcdefaults()  # restore after xkcd
     print(f"  Plot saved → {path}")
 
 

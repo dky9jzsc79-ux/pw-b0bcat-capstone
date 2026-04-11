@@ -1,0 +1,1921 @@
+{
+  "match_tolerance_m": 10.0,
+  "min_track_hits": 1,
+  "trials": [
+    {
+      "manifest": "radar_log_20260409_194442.json",
+      "csv_file": "radar_log_20260409_194442.csv",
+      "config_label": "New30m.cfg",
+      "sensor_cfg": "New30m.cfg",
+      "baseline_z": null,
+      "pipeline_parameters": {
+        "dbscan_eps": 0.5,
+        "dbscan_min_points": 1,
+        "voxel_size": 0.5,
+        "min_hazard_size": 0.01,
+        "sensor_height_m": 0.5,
+        "tracking_enabled": true
+      },
+      "ground_truth": [
+        {
+          "type": "rock",
+          "material": "whiteboard on wheels",
+          "approx_distance_m": 30.0,
+          "physical_dimensions_m": [
+            1.52,
+            0.1,
+            1.22
+          ],
+          "notes": "Whiteboard on wheels, 5' x 4'"
+        }
+      ],
+      "detections": [
+        {
+          "type": "rock",
+          "center": [
+            0.04275,
+            27.15175,
+            1.77325
+          ],
+          "extent": [
+            0,
+            0,
+            0
+          ],
+          "min_bound": [
+            0.04275,
+            27.15175,
+            1.77325
+          ],
+          "max_bound": [
+            0.04275,
+            27.15175,
+            1.77325
+          ],
+          "volume": 0.0,
+          "raw_hit_count": 2,
+          "source": "raw_aggregated"
+        }
+      ],
+      "detection_source": "raw_aggregated",
+      "total_frames": 34,
+      "frames_with_detection": 2,
+      "frame_detection_rate": 0.0588,
+      "matches": [
+        {
+          "gt_idx": 0,
+          "det_idx": 0,
+          "distance_error_m": 2.8483
+        }
+      ],
+      "metrics": {
+        "true_positives": 1,
+        "false_negatives": 0,
+        "false_positives": 0,
+        "detection_rate": 1.0,
+        "precision": 1.0,
+        "distance_errors_m": [
+          2.8483
+        ],
+        "mean_distance_error_m": 2.8483
+      }
+    },
+    {
+      "manifest": "radar_log_20260409_194658.json",
+      "csv_file": "radar_log_20260409_194658.csv",
+      "config_label": "New30m.cfg",
+      "sensor_cfg": "New30m.cfg",
+      "baseline_z": null,
+      "pipeline_parameters": {
+        "dbscan_eps": 0.5,
+        "dbscan_min_points": 1,
+        "voxel_size": 0.5,
+        "min_hazard_size": 0.01,
+        "sensor_height_m": 0.5,
+        "tracking_enabled": true
+      },
+      "ground_truth": [
+        {
+          "type": "rock",
+          "material": "whiteboard on wheels",
+          "approx_distance_m": 25.0,
+          "physical_dimensions_m": [
+            1.52,
+            0.1,
+            1.22
+          ],
+          "notes": "Whiteboard on wheels, 5' x 4'"
+        }
+      ],
+      "detections": [
+        {
+          "type": "rock",
+          "center": [
+            -0.8065,
+            25.76775,
+            1.77025
+          ],
+          "extent": [
+            0,
+            0,
+            0
+          ],
+          "min_bound": [
+            -0.8065,
+            25.76775,
+            1.77025
+          ],
+          "max_bound": [
+            -0.8065,
+            25.76775,
+            1.77025
+          ],
+          "volume": 0.0,
+          "raw_hit_count": 10,
+          "source": "raw_aggregated"
+        }
+      ],
+      "detection_source": "raw_aggregated",
+      "total_frames": 235,
+      "frames_with_detection": 26,
+      "frame_detection_rate": 0.1106,
+      "matches": [
+        {
+          "gt_idx": 0,
+          "det_idx": 0,
+          "distance_error_m": 0.7677
+        }
+      ],
+      "metrics": {
+        "true_positives": 1,
+        "false_negatives": 0,
+        "false_positives": 0,
+        "detection_rate": 1.0,
+        "precision": 1.0,
+        "distance_errors_m": [
+          0.7677
+        ],
+        "mean_distance_error_m": 0.7677
+      }
+    },
+    {
+      "manifest": "radar_log_20260409_201346.json",
+      "csv_file": "radar_log_20260409_201346.csv",
+      "config_label": "DSP_cfg/high_res_med_noise.cfg",
+      "sensor_cfg": "DSP_cfg/high_res_med_noise.cfg",
+      "baseline_z": -0.4663358344594052,
+      "pipeline_parameters": {
+        "dbscan_eps": 0.7862403100775194,
+        "dbscan_min_points": 3,
+        "voxel_size": 0.5,
+        "min_hazard_size": 0.01,
+        "sensor_height_m": 0.5,
+        "tracking_enabled": true
+      },
+      "ground_truth": [
+        {
+          "type": "rock",
+          "material": "plastic (trashcan)",
+          "approx_distance_m": 2.0,
+          "physical_dimensions_m": [
+            0.41,
+            0.41,
+            0.97
+          ],
+          "notes": "Square-base trashcan standing upright, 1'4\" x 1'4\" x 3'2\""
+        }
+      ],
+      "detections": [
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.091353,
+            1.771571,
+            -0.413418
+          ],
+          "max_bound": [
+            0.0,
+            2.402243,
+            0.779853
+          ],
+          "center": [
+            -0.045677,
+            2.086907,
+            0.183217
+          ],
+          "extent": [
+            0.091353,
+            0.630672,
+            1.193271
+          ],
+          "volume": 0.05291193,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 45,
+          "track_age": 45
+        }
+      ],
+      "detection_source": "tracked",
+      "total_frames": 45,
+      "frames_with_detection": 45,
+      "frame_detection_rate": 1.0,
+      "matches": [
+        {
+          "gt_idx": 0,
+          "det_idx": 0,
+          "distance_error_m": 0.0869
+        }
+      ],
+      "metrics": {
+        "true_positives": 1,
+        "false_negatives": 0,
+        "false_positives": 0,
+        "detection_rate": 1.0,
+        "precision": 1.0,
+        "distance_errors_m": [
+          0.0869
+        ],
+        "mean_distance_error_m": 0.0869
+      }
+    },
+    {
+      "manifest": "radar_log_20260409_201515.json",
+      "csv_file": "radar_log_20260409_201515.csv",
+      "config_label": "DSP_cfg/high_res_med_noise.cfg",
+      "sensor_cfg": "DSP_cfg/high_res_med_noise.cfg",
+      "baseline_z": -0.4663358344594052,
+      "pipeline_parameters": {
+        "dbscan_eps": 0.7862403100775194,
+        "dbscan_min_points": 3,
+        "voxel_size": 0.5,
+        "min_hazard_size": 0.01,
+        "sensor_height_m": 0.5,
+        "tracking_enabled": true
+      },
+      "ground_truth": [
+        {
+          "type": "rock",
+          "material": "concrete (cinderblock)",
+          "approx_distance_m": 2.0,
+          "physical_dimensions_m": [
+            0.2,
+            0.2,
+            0.38
+          ],
+          "notes": "Cinderblock standing upright, 8\" x 8\" x 1'3\""
+        }
+      ],
+      "detections": [
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.201,
+            2.058097,
+            -0.201018
+          ],
+          "max_bound": [
+            -0.13,
+            2.13,
+            0.282733
+          ],
+          "center": [
+            -0.1655,
+            2.094048,
+            0.040857
+          ],
+          "extent": [
+            0.071,
+            0.071903,
+            0.483751
+          ],
+          "volume": 0.00247421,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 59,
+          "track_age": 59
+        }
+      ],
+      "detection_source": "tracked",
+      "total_frames": 59,
+      "frames_with_detection": 59,
+      "frame_detection_rate": 1.0,
+      "matches": [
+        {
+          "gt_idx": 0,
+          "det_idx": 0,
+          "distance_error_m": 0.094
+        }
+      ],
+      "metrics": {
+        "true_positives": 1,
+        "false_negatives": 0,
+        "false_positives": 0,
+        "detection_rate": 1.0,
+        "precision": 1.0,
+        "distance_errors_m": [
+          0.094
+        ],
+        "mean_distance_error_m": 0.094
+      }
+    },
+    {
+      "manifest": "radar_log_20260409_201918.json",
+      "csv_file": "radar_log_20260409_201918.csv",
+      "config_label": "DSP_cfg/high_res_med_noise.cfg",
+      "sensor_cfg": "DSP_cfg/high_res_med_noise.cfg",
+      "baseline_z": -0.4663358344594052,
+      "pipeline_parameters": {
+        "dbscan_eps": 0.7862403100775194,
+        "dbscan_min_points": 3,
+        "voxel_size": 0.5,
+        "min_hazard_size": 0.01,
+        "sensor_height_m": 0.5,
+        "tracking_enabled": true
+      },
+      "ground_truth": [
+        {
+          "type": "rock",
+          "material": "concrete (cinderblock)",
+          "approx_distance_m": 3.0,
+          "physical_dimensions_m": [
+            0.2,
+            0.2,
+            0.38
+          ],
+          "notes": "Cinderblock standing upright, 8\" x 8\" x 1'3\""
+        }
+      ],
+      "detections": [
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.323769,
+            3.012836,
+            -0.127857
+          ],
+          "max_bound": [
+            -0.095,
+            3.119857,
+            0.490304
+          ],
+          "center": [
+            -0.209385,
+            3.066347,
+            0.181223
+          ],
+          "extent": [
+            0.228769,
+            0.10702,
+            0.61816
+          ],
+          "volume": 0.01341457,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 36,
+          "track_age": 38
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.194,
+            3.0,
+            0.064
+          ],
+          "max_bound": [
+            -0.095,
+            3.101,
+            0.548
+          ],
+          "center": [
+            -0.1445,
+            3.0505,
+            0.306
+          ],
+          "extent": [
+            0.099,
+            0.101,
+            0.484
+          ],
+          "volume": 0.00483952,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 2
+        }
+      ],
+      "detection_source": "tracked",
+      "total_frames": 38,
+      "frames_with_detection": 38,
+      "frame_detection_rate": 1.0,
+      "matches": [
+        {
+          "gt_idx": 0,
+          "det_idx": 0,
+          "distance_error_m": 0.0663
+        }
+      ],
+      "metrics": {
+        "true_positives": 1,
+        "false_negatives": 0,
+        "false_positives": 1,
+        "detection_rate": 1.0,
+        "precision": 0.5,
+        "distance_errors_m": [
+          0.0663
+        ],
+        "mean_distance_error_m": 0.0663
+      }
+    },
+    {
+      "manifest": "radar_log_20260409_202138.json",
+      "csv_file": "radar_log_20260409_202138.csv",
+      "config_label": "DSP_cfg/high_res_med_noise.cfg",
+      "sensor_cfg": "DSP_cfg/high_res_med_noise.cfg",
+      "baseline_z": -0.514729942578102,
+      "pipeline_parameters": {
+        "dbscan_eps": 0.7862403100775194,
+        "dbscan_min_points": 3,
+        "voxel_size": 0.5,
+        "min_hazard_size": 0.01,
+        "sensor_height_m": 0.5,
+        "tracking_enabled": true
+      },
+      "ground_truth": [
+        {
+          "type": "rock",
+          "material": "plastic (trashcan)",
+          "approx_distance_m": 3.0,
+          "physical_dimensions_m": [
+            0.41,
+            0.41,
+            0.97
+          ],
+          "notes": "Square-base trashcan standing upright, 1'4\" x 1'4\" x 3'2\""
+        }
+      ],
+      "detections": [
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.099,
+            2.765084,
+            -0.308297
+          ],
+          "max_bound": [
+            0.218,
+            3.49888,
+            1.417829
+          ],
+          "center": [
+            0.0595,
+            3.131982,
+            0.554766
+          ],
+          "extent": [
+            0.317,
+            0.733796,
+            1.726126
+          ],
+          "volume": 0.40269655,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 134,
+          "track_age": 134
+        }
+      ],
+      "detection_source": "tracked",
+      "total_frames": 134,
+      "frames_with_detection": 134,
+      "frame_detection_rate": 1.0,
+      "matches": [
+        {
+          "gt_idx": 0,
+          "det_idx": 0,
+          "distance_error_m": 0.132
+        }
+      ],
+      "metrics": {
+        "true_positives": 1,
+        "false_negatives": 0,
+        "false_positives": 0,
+        "detection_rate": 1.0,
+        "precision": 1.0,
+        "distance_errors_m": [
+          0.132
+        ],
+        "mean_distance_error_m": 0.132
+      }
+    },
+    {
+      "manifest": "radar_log_20260409_203427.json",
+      "csv_file": "radar_log_20260409_203427.csv",
+      "config_label": "DSP_cfg/high_res_med_noise_high_range.cfg",
+      "sensor_cfg": "DSP_cfg/high_res_med_noise_high_range.cfg",
+      "baseline_z": null,
+      "pipeline_parameters": {
+        "dbscan_eps": 0.7862403100775194,
+        "dbscan_min_points": 3,
+        "voxel_size": 0.5,
+        "min_hazard_size": 0.01,
+        "sensor_height_m": 0.5,
+        "tracking_enabled": true
+      },
+      "ground_truth": [
+        {
+          "type": "rock",
+          "material": "plastic (trashcan)",
+          "approx_distance_m": 5.0,
+          "physical_dimensions_m": [
+            0.41,
+            0.41,
+            0.97
+          ],
+          "notes": "Square-base trashcan standing upright, 1'4\" x 1'4\" x 3'2\""
+        }
+      ],
+      "detections": [
+        {
+          "type": "rock",
+          "min_bound": [
+            -14.207,
+            14.026446,
+            2.237784
+          ],
+          "max_bound": [
+            -14.006,
+            14.732662,
+            4.698806
+          ],
+          "center": [
+            -14.1065,
+            14.379554,
+            3.468295
+          ],
+          "extent": [
+            0.201,
+            0.706216,
+            2.461022
+          ],
+          "volume": 0.31334584,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 8,
+          "track_age": 14
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -14.207,
+            14.2808,
+            2.8356
+          ],
+          "max_bound": [
+            -14.006,
+            14.717,
+            4.3194
+          ],
+          "center": [
+            -14.1065,
+            14.4989,
+            3.5775
+          ],
+          "extent": [
+            0.201,
+            0.4362,
+            1.4838
+          ],
+          "volume": 0.14096253,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 2,
+          "track_age": 6
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -14.207,
+            14.2562,
+            3.7316
+          ],
+          "max_bound": [
+            -14.006,
+            14.4016,
+            4.333
+          ],
+          "center": [
+            -14.1065,
+            14.3289,
+            4.0323
+          ],
+          "extent": [
+            0.201,
+            0.145399,
+            0.6014
+          ],
+          "volume": 0.01738948,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 2,
+          "track_age": 4
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -14.207,
+            14.6414,
+            2.1122
+          ],
+          "max_bound": [
+            -14.006,
+            14.7882,
+            2.762
+          ],
+          "center": [
+            -14.1065,
+            14.7148,
+            2.4371
+          ],
+          "extent": [
+            0.201,
+            0.1468,
+            0.6498
+          ],
+          "volume": 0.02164368,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 2,
+          "track_age": 4
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            1.85,
+            14.439,
+            -2.684
+          ],
+          "max_bound": [
+            1.85,
+            14.617,
+            -1.43
+          ],
+          "center": [
+            1.85,
+            14.528,
+            -2.057
+          ],
+          "extent": [
+            0.0,
+            0.177999,
+            1.254
+          ],
+          "volume": 0.0,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            0.0,
+            17.438,
+            -2.85
+          ],
+          "max_bound": [
+            0.0,
+            17.652,
+            -2.291
+          ],
+          "center": [
+            0.0,
+            17.545,
+            -2.5705
+          ],
+          "extent": [
+            0.0,
+            0.214001,
+            0.559
+          ],
+          "volume": 0.0,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            1.704,
+            18.021999,
+            -0.477
+          ],
+          "max_bound": [
+            1.718,
+            18.237,
+            1.611
+          ],
+          "center": [
+            1.711,
+            18.129499,
+            0.567
+          ],
+          "extent": [
+            0.014,
+            0.215,
+            2.088
+          ],
+          "volume": 0.00628491,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            1.337,
+            21.243,
+            -2.643
+          ],
+          "max_bound": [
+            1.347,
+            21.445999,
+            -1.555
+          ],
+          "center": [
+            1.342,
+            21.3445,
+            -2.099
+          ],
+          "extent": [
+            0.01,
+            0.202999,
+            1.088
+          ],
+          "volume": 0.00220863,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            0.0,
+            17.551001,
+            -1.566
+          ],
+          "max_bound": [
+            0.0,
+            17.812,
+            -1.137
+          ],
+          "center": [
+            0.0,
+            17.6815,
+            -1.3515
+          ],
+          "extent": [
+            0.0,
+            0.261,
+            0.429
+          ],
+          "volume": 0.0,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            0.174,
+            5.365,
+            -1.485
+          ],
+          "max_bound": [
+            0.366,
+            5.777,
+            -0.928
+          ],
+          "center": [
+            0.27,
+            5.571,
+            -1.2065
+          ],
+          "extent": [
+            0.192,
+            0.412,
+            0.557
+          ],
+          "volume": 0.04406095,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            0.366,
+            5.828,
+            -0.912
+          ],
+          "max_bound": [
+            0.385,
+            6.076,
+            0.126
+          ],
+          "center": [
+            0.3755,
+            5.952,
+            -0.393
+          ],
+          "extent": [
+            0.019,
+            0.248,
+            1.038
+          ],
+          "volume": 0.00489106,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 2
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            0.16,
+            5.05,
+            0.236
+          ],
+          "max_bound": [
+            0.33,
+            5.261,
+            0.888
+          ],
+          "center": [
+            0.245,
+            5.1555,
+            0.562
+          ],
+          "extent": [
+            0.17,
+            0.211,
+            0.652
+          ],
+          "volume": 0.02338724,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 1
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            0.169,
+            5.094,
+            -1.951
+          ],
+          "max_bound": [
+            0.33,
+            5.335,
+            -1.334
+          ],
+          "center": [
+            0.2495,
+            5.2145,
+            -1.6425
+          ],
+          "extent": [
+            0.161,
+            0.241,
+            0.617
+          ],
+          "volume": 0.02394024,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 1
+        }
+      ],
+      "detection_source": "tracked",
+      "total_frames": 32,
+      "frames_with_detection": 32,
+      "frame_detection_rate": 1.0,
+      "matches": [
+        {
+          "gt_idx": 0,
+          "det_idx": 11,
+          "distance_error_m": 0.1555
+        }
+      ],
+      "metrics": {
+        "true_positives": 1,
+        "false_negatives": 0,
+        "false_positives": 12,
+        "detection_rate": 1.0,
+        "precision": 0.0769,
+        "distance_errors_m": [
+          0.1555
+        ],
+        "mean_distance_error_m": 0.1555
+      }
+    },
+    {
+      "manifest": "radar_log_20260409_203623.json",
+      "csv_file": "radar_log_20260409_203623.csv",
+      "config_label": "DSP_cfg/high_res_med_noise_high_range.cfg",
+      "sensor_cfg": "DSP_cfg/high_res_med_noise_high_range.cfg",
+      "baseline_z": null,
+      "pipeline_parameters": {
+        "dbscan_eps": 0.7862403100775194,
+        "dbscan_min_points": 3,
+        "voxel_size": 0.5,
+        "min_hazard_size": 0.01,
+        "sensor_height_m": 0.5,
+        "tracking_enabled": true
+      },
+      "ground_truth": [
+        {
+          "type": "rock",
+          "material": "plastic (trashcan)",
+          "approx_distance_m": 10.0,
+          "physical_dimensions_m": [
+            0.41,
+            0.41,
+            0.97
+          ],
+          "notes": "Square-base trashcan standing upright, 1'4\" x 1'4\" x 3'2\""
+        }
+      ],
+      "detections": [
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.559,
+            17.339081,
+            -3.092798
+          ],
+          "max_bound": [
+            0.0,
+            17.859574,
+            -0.627081
+          ],
+          "center": [
+            -0.2795,
+            17.599328,
+            -1.85994
+          ],
+          "extent": [
+            0.559,
+            0.520493,
+            2.465717
+          ],
+          "volume": 0.83813243,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 7,
+          "track_age": 13
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -1.017,
+            15.78302,
+            -3.749174
+          ],
+          "max_bound": [
+            -0.504,
+            16.111144,
+            -1.341127
+          ],
+          "center": [
+            -0.7605,
+            15.947082,
+            -2.54515
+          ],
+          "extent": [
+            0.513,
+            0.328124,
+            2.408047
+          ],
+          "volume": 0.45657725,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 6,
+          "track_age": 6
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            1.2934,
+            9.961,
+            1.3644
+          ],
+          "max_bound": [
+            1.626,
+            10.187,
+            2.6198
+          ],
+          "center": [
+            1.4597,
+            10.074,
+            1.9921
+          ],
+          "extent": [
+            0.3326,
+            0.226,
+            1.2554
+          ],
+          "volume": 0.05468776,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 2,
+          "track_age": 4
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            5.056,
+            4.511,
+            -1.891
+          ],
+          "max_bound": [
+            5.056,
+            4.798,
+            -0.953
+          ],
+          "center": [
+            5.056,
+            4.6545,
+            -1.422
+          ],
+          "extent": [
+            0.0,
+            0.287,
+            0.938
+          ],
+          "volume": 0.0,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -14.748,
+            13.24916,
+            2.75316
+          ],
+          "max_bound": [
+            -14.642,
+            13.89316,
+            5.04764
+          ],
+          "center": [
+            -14.695,
+            13.57116,
+            3.9004
+          ],
+          "extent": [
+            0.106,
+            0.644,
+            2.29448
+          ],
+          "volume": 0.17169836,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 3,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            5.056,
+            4.508,
+            -1.897
+          ],
+          "max_bound": [
+            5.056,
+            4.796,
+            -0.961
+          ],
+          "center": [
+            5.056,
+            4.652,
+            -1.429
+          ],
+          "extent": [
+            0.0,
+            0.288,
+            0.936
+          ],
+          "volume": 0.0,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 2
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.559,
+            17.466,
+            -2.538
+          ],
+          "max_bound": [
+            -0.55,
+            17.691,
+            -1.993
+          ],
+          "center": [
+            -0.5545,
+            17.5785,
+            -2.2655
+          ],
+          "extent": [
+            0.009,
+            0.225,
+            0.545
+          ],
+          "volume": 0.00110363,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 2
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.559,
+            17.552,
+            -1.341
+          ],
+          "max_bound": [
+            -0.55,
+            17.8468,
+            -0.7268
+          ],
+          "center": [
+            -0.5545,
+            17.6994,
+            -1.0339
+          ],
+          "extent": [
+            0.009,
+            0.2948,
+            0.6142
+          ],
+          "volume": 0.00208073,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 2,
+          "track_age": 2
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            0.93,
+            29.554001,
+            -3.499
+          ],
+          "max_bound": [
+            0.934,
+            29.679001,
+            -2.058
+          ],
+          "center": [
+            0.932,
+            29.616501,
+            -2.7785
+          ],
+          "extent": [
+            0.004,
+            0.125,
+            1.441
+          ],
+          "volume": 0.0007205,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 2
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            1.365,
+            21.652,
+            -3.213
+          ],
+          "max_bound": [
+            1.374,
+            21.822001,
+            -2.282
+          ],
+          "center": [
+            1.3695,
+            21.737,
+            -2.7475
+          ],
+          "extent": [
+            0.009,
+            0.17,
+            0.931
+          ],
+          "volume": 0.00142442,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 2
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            5.056,
+            4.513,
+            -1.885
+          ],
+          "max_bound": [
+            5.056,
+            4.805,
+            -0.913
+          ],
+          "center": [
+            5.056,
+            4.659,
+            -1.399
+          ],
+          "extent": [
+            0.0,
+            0.292,
+            0.972
+          ],
+          "volume": 0.0,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 1
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.559,
+            17.445999,
+            -2.331
+          ],
+          "max_bound": [
+            -0.55,
+            17.719,
+            -2.16
+          ],
+          "center": [
+            -0.5545,
+            17.5825,
+            -2.2455
+          ],
+          "extent": [
+            0.009,
+            0.273001,
+            0.171
+          ],
+          "volume": 0.00042015,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 1
+        }
+      ],
+      "detection_source": "tracked",
+      "total_frames": 70,
+      "frames_with_detection": 70,
+      "frame_detection_rate": 1.0,
+      "matches": [
+        {
+          "gt_idx": 0,
+          "det_idx": 2,
+          "distance_error_m": 0.074
+        }
+      ],
+      "metrics": {
+        "true_positives": 1,
+        "false_negatives": 0,
+        "false_positives": 11,
+        "detection_rate": 1.0,
+        "precision": 0.0833,
+        "distance_errors_m": [
+          0.074
+        ],
+        "mean_distance_error_m": 0.074
+      }
+    },
+    {
+      "manifest": "radar_log_20260409_203735.json",
+      "csv_file": "radar_log_20260409_203735.csv",
+      "config_label": "DSP_cfg/high_res_med_noise_high_range.cfg",
+      "sensor_cfg": "DSP_cfg/high_res_med_noise_high_range.cfg",
+      "baseline_z": null,
+      "pipeline_parameters": {
+        "dbscan_eps": 0.7862403100775194,
+        "dbscan_min_points": 3,
+        "voxel_size": 0.5,
+        "min_hazard_size": 0.01,
+        "sensor_height_m": 0.5,
+        "tracking_enabled": true
+      },
+      "ground_truth": [
+        {
+          "type": "rock",
+          "material": "plastic (trashcan)",
+          "approx_distance_m": 15.0,
+          "physical_dimensions_m": [
+            0.41,
+            0.41,
+            0.97
+          ],
+          "notes": "Square-base trashcan standing upright, 1'4\" x 1'4\" x 3'2\""
+        }
+      ],
+      "detections": [
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.559,
+            17.549367,
+            -1.262916
+          ],
+          "max_bound": [
+            -0.55,
+            17.853891,
+            -0.57074
+          ],
+          "center": [
+            -0.5545,
+            17.701629,
+            -0.916828
+          ],
+          "extent": [
+            0.009,
+            0.304524,
+            0.692176
+          ],
+          "volume": 0.00226368,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 6,
+          "track_age": 11
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            5.276,
+            4.01124,
+            -1.820392
+          ],
+          "max_bound": [
+            5.382,
+            4.578344,
+            -0.831496
+          ],
+          "center": [
+            5.329,
+            4.294792,
+            -1.325944
+          ],
+          "extent": [
+            0.106,
+            0.567104,
+            0.988896
+          ],
+          "volume": 0.06911874,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 4,
+          "track_age": 7
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -14.853,
+            13.28152,
+            4.42696
+          ],
+          "max_bound": [
+            -14.642,
+            13.56172,
+            4.93532
+          ],
+          "center": [
+            -14.7475,
+            13.42162,
+            4.68114
+          ],
+          "extent": [
+            0.210999,
+            0.2802,
+            0.50836
+          ],
+          "volume": 0.02822977,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 3,
+          "track_age": 5
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.508,
+            15.7688,
+            -3.9682
+          ],
+          "max_bound": [
+            -0.504,
+            16.0036,
+            -2.8778
+          ],
+          "center": [
+            -0.506,
+            15.8862,
+            -3.423
+          ],
+          "extent": [
+            0.004,
+            0.234801,
+            1.0904
+          ],
+          "volume": 0.00099728,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 2,
+          "track_age": 4
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            5.276,
+            4.28,
+            -1.827
+          ],
+          "max_bound": [
+            5.276,
+            4.577,
+            -0.839
+          ],
+          "center": [
+            5.276,
+            4.4285,
+            -1.333
+          ],
+          "extent": [
+            0.0,
+            0.297,
+            0.988
+          ],
+          "volume": 0.0,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            4.713,
+            4.341,
+            -3.243
+          ],
+          "max_bound": [
+            4.713,
+            4.933,
+            -2.242
+          ],
+          "center": [
+            4.713,
+            4.637,
+            -2.7425
+          ],
+          "extent": [
+            0.0,
+            0.592,
+            1.001
+          ],
+          "volume": 0.0,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.557,
+            17.337399,
+            -3.2146
+          ],
+          "max_bound": [
+            0.0,
+            17.7822,
+            -1.1436
+          ],
+          "center": [
+            -0.2785,
+            17.5598,
+            -2.1791
+          ],
+          "extent": [
+            0.557,
+            0.444801,
+            2.071
+          ],
+          "volume": 0.69830675,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 2,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -1.017,
+            15.982,
+            -2.055
+          ],
+          "max_bound": [
+            -0.504,
+            16.120001,
+            -1.2
+          ],
+          "center": [
+            -0.7605,
+            16.051001,
+            -1.6275
+          ],
+          "extent": [
+            0.513,
+            0.138,
+            0.855
+          ],
+          "volume": 0.06052908,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            -0.559,
+            17.576,
+            -1.141
+          ],
+          "max_bound": [
+            0.0,
+            17.834999,
+            -0.638
+          ],
+          "center": [
+            -0.2795,
+            17.7055,
+            -0.8895
+          ],
+          "extent": [
+            0.559,
+            0.258999,
+            0.503
+          ],
+          "volume": 0.07282453,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 3
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            4.713,
+            4.295,
+            -3.304
+          ],
+          "max_bound": [
+            4.713,
+            4.922,
+            -2.266
+          ],
+          "center": [
+            4.713,
+            4.6085,
+            -2.785
+          ],
+          "extent": [
+            0.0,
+            0.627,
+            1.038
+          ],
+          "volume": 0.0,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 2
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            0.0,
+            13.831,
+            0.765
+          ],
+          "max_bound": [
+            0.0,
+            14.049,
+            1.607
+          ],
+          "center": [
+            0.0,
+            13.94,
+            1.186
+          ],
+          "extent": [
+            0.0,
+            0.217999,
+            0.842
+          ],
+          "volume": 0.0,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 2
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            1.136,
+            18.08,
+            -0.712
+          ],
+          "max_bound": [
+            1.718,
+            18.284,
+            0.147
+          ],
+          "center": [
+            1.427,
+            18.182,
+            -0.2825
+          ],
+          "extent": [
+            0.582,
+            0.204,
+            0.859
+          ],
+          "volume": 0.10198759,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 2
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            4.713,
+            4.225,
+            -3.393
+          ],
+          "max_bound": [
+            4.713,
+            4.91,
+            -2.293
+          ],
+          "center": [
+            4.713,
+            4.5675,
+            -2.843
+          ],
+          "extent": [
+            0.0,
+            0.685,
+            1.1
+          ],
+          "volume": 0.0,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 1
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            0.472,
+            15.056,
+            -0.019
+          ],
+          "max_bound": [
+            0.943,
+            15.172,
+            1.379
+          ],
+          "center": [
+            0.7075,
+            15.114,
+            0.68
+          ],
+          "extent": [
+            0.471,
+            0.116,
+            1.398
+          ],
+          "volume": 0.07638124,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 1
+        },
+        {
+          "type": "rock",
+          "min_bound": [
+            0.682,
+            21.59,
+            -2.979
+          ],
+          "max_bound": [
+            1.374,
+            21.878,
+            -1.668
+          ],
+          "center": [
+            1.028,
+            21.734,
+            -2.3235
+          ],
+          "extent": [
+            0.692,
+            0.288,
+            1.311
+          ],
+          "volume": 0.26127716,
+          "color": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "track_hits": 1,
+          "track_age": 1
+        }
+      ],
+      "detection_source": "tracked",
+      "total_frames": 49,
+      "frames_with_detection": 49,
+      "frame_detection_rate": 1.0,
+      "matches": [
+        {
+          "gt_idx": 0,
+          "det_idx": 13,
+          "distance_error_m": 0.114
+        }
+      ],
+      "metrics": {
+        "true_positives": 1,
+        "false_negatives": 0,
+        "false_positives": 14,
+        "detection_rate": 1.0,
+        "precision": 0.0667,
+        "distance_errors_m": [
+          0.114
+        ],
+        "mean_distance_error_m": 0.114
+      }
+    }
+  ]
+}
