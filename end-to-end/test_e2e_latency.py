@@ -228,11 +228,11 @@ class TestE2ELatencyScaling:
 
         def _style_ax(ax, color_box):
             ax.set_xticks(x)
-            ax.set_xticklabels(tick_labels, fontsize=13, fontweight="bold")
-            ax.set_xlabel("Point Count (N)", fontsize=15, fontweight="bold")
-            ax.set_ylabel("Latency (ms)", fontsize=15, fontweight="bold")
-            ax.tick_params(axis="y", labelsize=12)
-            ax.legend(fontsize=12, loc="lower right",
+            ax.set_xticklabels(tick_labels, fontsize=20, fontweight="bold")
+            ax.set_xlabel("Point Count (N)", fontsize=22, fontweight="bold")
+            ax.set_ylabel("Latency (ms)", fontsize=22, fontweight="bold")
+            ax.tick_params(axis="y", labelsize=18)
+            ax.legend(fontsize=18, loc="lower right",
                       framealpha=0.9, edgecolor=color_box)
             ax.grid(True, alpha=0.25, axis="y", color=color_box,
                     linewidth=0.8)
@@ -265,12 +265,12 @@ class TestE2ELatencyScaling:
                 ax.annotate(
                     f"{round(v)}", (x[i], y_cap),
                     textcoords="offset points", xytext=(0, -4),
-                    fontsize=9, fontweight="bold",
+                    fontsize=14, fontweight="bold",
                     color=C2_EMPHTEXT, ha="center", va="top")
 
         # ── Processing (data-link + pipeline) ─────────────────────────
         PROC_CAP = 3
-        fig_p, ax_p = plt.subplots(figsize=(10, 5.5))
+        fig_p, ax_p = plt.subplots(figsize=(10, 6.19))
         processing = dl + pipe
         proc_avg = processing.mean()
         ax_p.bar(x, processing, w, color=C2_CALCOLOR, alpha=0.85,
@@ -284,7 +284,7 @@ class TestE2ELatencyScaling:
         ax_p.plot(x_smooth, np.polyval(z_p, x_smooth), '-', color=C2_TRACK,
                   linewidth=2.5, alpha=0.5, zorder=6, label="Trend")
         ax_p.set_ylim(0, PROC_CAP)
-        ax_p.set_title("Processing Latency vs Point Density", fontsize=18, fontweight="bold",
+        ax_p.set_title("Processing Latency vs Point Density", fontsize=27, fontweight="bold",
                        color=C2_CALCOLOR, pad=12)
         _style_ax(ax_p, C2_BOXCOLOR)
         plt.tight_layout()
@@ -295,7 +295,7 @@ class TestE2ELatencyScaling:
 
         # ── Rendering ─────────────────────────────────────────────────
         REND_CAP = 85
-        fig_r, ax_r = plt.subplots(figsize=(10, 5.5))
+        fig_r, ax_r = plt.subplots(figsize=(10, 6.19))
         rend_avg = rend.mean()
         ax_r.bar(x, rend, w, color=C2_TRACK, alpha=0.75,
                  edgecolor=C2_TRACK, linewidth=0.5,
@@ -307,7 +307,7 @@ class TestE2ELatencyScaling:
         ax_r.plot(x_smooth, np.polyval(z_r, x_smooth), '-', color=C2_CALCOLOR,
                   linewidth=2.5, alpha=0.5, zorder=6, label="Trend")
         ax_r.set_ylim(0, REND_CAP)
-        ax_r.set_title("Rendering Latency vs Point Density", fontsize=18, fontweight="bold",
+        ax_r.set_title("Rendering Latency vs Point Density", fontsize=27, fontweight="bold",
                        color=C2_TRACK, pad=12)
         _style_ax(ax_r, C2_BOXCOLOR)
         plt.tight_layout()
@@ -318,7 +318,7 @@ class TestE2ELatencyScaling:
 
         # ── Total Average Latency (processing + rendering side-by-side) ─
         with plt.xkcd():
-            fig_t, ax_t = plt.subplots(figsize=(10, 5.5))
+            fig_t, ax_t = plt.subplots(figsize=(10, 6.19))
             total = processing + rend
             half = w / 2
             ax_t.bar(x - half, processing, half, color=C2_CALCOLOR, alpha=0.85,
@@ -333,9 +333,9 @@ class TestE2ELatencyScaling:
             ax_t.plot(x_smooth, np.polyval(z_t, x_smooth), '-', color=C2_EMPHTEXT,
                       linewidth=2.5, alpha=0.5, zorder=6, label="Trend (total)")
             ax_t.set_title("Raspberry Pi Processing Latency vs Point Density",
-                           fontsize=18, fontweight="bold", color=C2_CALCOLOR, pad=12)
+                           fontsize=27, fontweight="bold", color=C2_CALCOLOR, pad=12)
             _style_ax(ax_t, C2_BOXCOLOR)
-            ax_t.legend(fontsize=12, loc="right", bbox_to_anchor=(1.0, 0.35),
+            ax_t.legend(fontsize=18, loc="right", bbox_to_anchor=(1.0, 0.35),
                         framealpha=0.9, edgecolor=C2_BOXCOLOR)
             plt.tight_layout()
             path_t = os.path.join(conftest.PLOT_DIR, "total_avg_latency.png")

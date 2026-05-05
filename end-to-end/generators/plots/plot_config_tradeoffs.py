@@ -7,7 +7,7 @@ Writes:
   plots/best_range.png              – Table 2: resolution bounds vs max range
 
 Run:
-    cd end-to-end && python plot_config_tradeoffs.py
+    cd end-to-end && python generators/plots/plot_config_tradeoffs.py
 """
 
 import os
@@ -19,7 +19,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # ── Paths ─────────────────────────────────────────────────────────────
-PLOT_DIR = Path(__file__).parent / "plots"
+PLOT_DIR = Path(__file__).resolve().parent.parent.parent / "plots"
 
 # ── Poster C2 palette (matches plot_e2e_accuracy.py) ─────────────────
 C2_CALCOLOR = "#0AA0C8"   # bright teal
@@ -30,10 +30,10 @@ C2_EMPHTEXT = "#BE1E2D"   # NASA red
 
 def _poster_style(ax):
     """Apply consistent poster styling to an axis."""
-    ax.tick_params(axis="both", labelsize=13)
+    ax.tick_params(axis="both", labelsize=20)
     handles, labels = ax.get_legend_handles_labels()
     if handles:
-        ax.legend(fontsize=12, loc="best", framealpha=0.9, edgecolor=C2_BOXCOLOR)
+        ax.legend(fontsize=18, loc="best", framealpha=0.9, edgecolor=C2_BOXCOLOR)
     ax.grid(True, alpha=0.25, axis="y", color=C2_BOXCOLOR, linewidth=0.8)
     for spine in ax.spines.values():
         spine.set_color(C2_BOXCOLOR)
@@ -47,57 +47,38 @@ def plot_best_range_resolution():
     res   = np.array([0.039, 0.040, 0.041, 0.042, 0.043, 0.044, 0.045, 0.046, 0.047])
     r_min = np.array([9.49, 7.17, 5.78, 4.84, 3.86, 3.38, 2.88, 2.95, 2.41])
     r_max = np.array([15.97, 16.38, 16.79, 17.20, 17.61, 18.02, 17.56, 15.67, 15.04])
-    v_max = np.array([2.48, 3.40, 4.30, 5.16, 5.99, 6.79, 7.56, 8.31, 8.68])
 
-    fig, ax1 = plt.subplots(figsize=(10, 5.5))
+    plt.xkcd()
+    fig, ax = plt.subplots(figsize=(10, 6.19))
     fig.patch.set_facecolor("white")
 
     # ── Range band (min → max) ────────────────────────────────────────
-    ax1.fill_between(res * 100, r_min, r_max, alpha=0.15, color=C2_CALCOLOR,
-                     label="Range envelope")
-    ax1.plot(res * 100, r_max, "o-", color=C2_CALCOLOR, markersize=8,
-             linewidth=2.5, label="Max range", zorder=5)
-    ax1.plot(res * 100, r_min, "s--", color=C2_CALCOLOR, markersize=6,
-             linewidth=1.8, alpha=0.65, label="Min range", zorder=5)
+    ax.fill_between(res * 100, r_min, r_max, alpha=0.15, color=C2_TRACK,
+                    label="Range envelope")
+    ax.plot(res * 100, r_max, "o-", color=C2_TRACK, markersize=8,
+            linewidth=2.5, label="Max range cap", zorder=5)
+    ax.plot(res * 100, r_min, "s-", color=C2_CALCOLOR, markersize=8,
+            linewidth=2.5, label="Min range cap", zorder=5)
 
-    ax1.set_xlabel("Range Resolution (cm)", fontsize=15, fontweight="bold")
-    ax1.set_ylabel("Maximum Range (m)", fontsize=15, fontweight="bold",
-                   color=C2_CALCOLOR)
-    ax1.tick_params(axis="y", labelcolor=C2_CALCOLOR, labelsize=13)
-    ax1.tick_params(axis="x", labelsize=13)
-    ax1.set_ylim(0, 22)
+    # Value labels
+    for x, ymin, ymax in zip(res * 100, r_min, r_max):
+        ax.text(x, ymax + 0.5, f"{ymax:.1f}", ha="center", fontsize=14,
+                fontweight="bold", color=C2_TRACK)
+        ax.text(x, ymin - 1.2, f"{ymin:.1f}", ha="center", fontsize=14,
+                fontweight="bold", color=C2_CALCOLOR)
 
-    # ── Secondary axis: velocity ──────────────────────────────────────
-    ax2 = ax1.twinx()
-    ax2.plot(res * 100, v_max, "D-", color=C2_TRACK, markersize=7,
-             linewidth=2.5, label="Max radial velocity", zorder=5)
-    ax2.set_ylabel("Max Radial Velocity (m/s)", fontsize=15, fontweight="bold",
-                   color=C2_TRACK)
-    ax2.tick_params(axis="y", labelcolor=C2_TRACK, labelsize=13)
-    ax2.set_ylim(0, 11)
+    ax.set_xlabel("Range Resolution (cm)", fontsize=22, fontweight="bold")
+    ax.set_ylabel("Range (m)", fontsize=22, fontweight="bold")
+    ax.set_ylim(-2, 22)
 
-    # ── Combined legend ───────────────────────────────────────────────
-    h1, l1 = ax1.get_legend_handles_labels()
-    h2, l2 = ax2.get_legend_handles_labels()
-    ax1.legend(h1 + h2, l1 + l2, fontsize=11, loc="upper left",
-               framealpha=0.9, edgecolor=C2_BOXCOLOR)
-
-    ax1.set_title("Range & Velocity vs Resolution  (IWR6843)",
-                  fontsize=18, fontweight="bold", color=C2_CALCOLOR, pad=12)
-
-    # Style spines
-    ax1.grid(True, alpha=0.25, axis="y", color=C2_BOXCOLOR, linewidth=0.8)
-    for spine in ax1.spines.values():
-        spine.set_color(C2_BOXCOLOR)
-        spine.set_linewidth(1.5)
-    for spine in ax2.spines.values():
-        spine.set_color(C2_BOXCOLOR)
-        spine.set_linewidth(1.5)
+    ax.set_title("Range Caps vs Resolution",fontsize=27, fontweight="bold", color=C2_TRACK, pad=12)
+    _poster_style(ax)
 
     plt.tight_layout()
     path = PLOT_DIR / "best_range_resolution.png"
     fig.savefig(path, dpi=200, bbox_inches="tight", facecolor="white")
     plt.close(fig)
+    plt.rcdefaults()  # restore after xkcd
     print(f"  Plot saved → {path}")
 
 
@@ -128,7 +109,7 @@ def plot_best_range():
             res_min[i] = t2_res_min[i]          # beyond Table 1 coverage
 
     plt.xkcd()
-    fig, ax = plt.subplots(figsize=(10, 5.5))
+    fig, ax = plt.subplots(figsize=(10, 6.19))
     fig.patch.set_facecolor("white")
 
     # ── Shaded feasible band ──────────────────────────────────────────
@@ -141,16 +122,16 @@ def plot_best_range():
 
     # Value labels
     for x, ymin, ymax in zip(max_range, res_min * 100, res_max * 100):
-        ax.text(x, ymax + 1.2, f"{ymax:.1f}", ha="center", fontsize=9,
+        ax.text(x, ymax + 1.2, f"{ymax:.1f}", ha="center", fontsize=14,
                 fontweight="bold", color=C2_TRACK)
-        ax.text(x, ymin - 3.5, f"{ymin:.1f}", ha="center", fontsize=9,
+        ax.text(x, ymin - 3.5, f"{ymin:.1f}", ha="center", fontsize=14,
                 fontweight="bold", color=C2_CALCOLOR)
 
-    ax.set_xlabel("Maximum Range (m)", fontsize=15, fontweight="bold")
-    ax.set_ylabel("Range Resolution (cm)", fontsize=15, fontweight="bold")
+    ax.set_xlabel("Maximum Range (m)", fontsize=22, fontweight="bold")
+    ax.set_ylabel("Range Resolution (cm)", fontsize=22, fontweight="bold")
     ax.set_ylim(-6, 65)
     ax.set_title("Achievable Resolution vs Maximum Range",
-                 fontsize=18, fontweight="bold", color=C2_TRACK, pad=12)
+                 fontsize=27, fontweight="bold", color=C2_TRACK, pad=12)
     _poster_style(ax)
 
     plt.tight_layout()

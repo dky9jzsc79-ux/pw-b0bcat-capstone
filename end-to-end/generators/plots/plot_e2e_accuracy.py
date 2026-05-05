@@ -7,10 +7,10 @@ Writes:  plots/accuracy_by_config.png
          plots/distance_error_distribution.png
 
 Run standalone:
-    cd end-to-end && python plot_e2e_accuracy.py
+    cd end-to-end && python generators/plots/plot_e2e_accuracy.py
 
 Or via pytest:
-    cd end-to-end && python -m pytest plot_e2e_accuracy.py -v -s --save-plots
+    cd end-to-end && python -m pytest generators/plots/plot_e2e_accuracy.py -v -s --save-plots
 """
 
 import json
@@ -25,7 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # ── Path setup (same as conftest) ─────────────────────────────────────
-SCRIPT_DIR = Path(__file__).parent
+SCRIPT_DIR = Path(__file__).resolve().parent.parent.parent
 RESULTS_DIR = SCRIPT_DIR / "results"
 PLOT_DIR = SCRIPT_DIR / "plots"
 
@@ -278,11 +278,12 @@ def plot_position_accuracy_vs_range(results):
         return
 
     configs = sorted({r["cfg"] for r in records})
-    palette = [C2_CALCOLOR, C2_TRACK, C2_EMPHTEXT]
+    SALMON = "#E07A83"  # matches p2n_3_heatmap top-of-colormap
+    palette = [C2_CALCOLOR, C2_TRACK, SALMON]
     cmap = {c: palette[i % len(palette)] for i, c in enumerate(configs)}
     friendly = {
-        "high_res_med_noise": "High Resolution Sensor Config",
-        "high_res_med_noise_high_range": "Medium Noise Sensor Config",
+        "high_res_med_noise": "High Res Sensor Config",
+        "high_res_med_noise_high_range": "Med Noise Sensor Config",
         "New30m": "High Range Sensor Config",
     }
 
@@ -312,7 +313,7 @@ def plot_position_accuracy_vs_range(results):
 
     # ── Horizontal bar chart ──────────────────────────────────────────
     plt.xkcd()
-    fig, ax = plt.subplots(figsize=(10, 5))
+    fig, ax = plt.subplots(figsize=(10, 5.63))
     fig.patch.set_facecolor("white")
 
     y_labels = [f"{r['dist']} m" for r in deduped]
@@ -328,16 +329,16 @@ def plot_position_accuracy_vs_range(results):
         w = bar.get_width()
         ax.text(w + 0.04, bar.get_y() + bar.get_height() / 2,
                 f"{r['error']:.2f} m", va="center", ha="left",
-                fontsize=12, fontweight="bold", color=colors[i])
+                fontsize=18, fontweight="bold", color=colors[i])
 
     ax.set_yticks(y_pos)
-    ax.set_yticklabels(y_labels, fontsize=14, fontweight="bold")
+    ax.set_yticklabels(y_labels, fontsize=21, fontweight="bold")
     ax.invert_yaxis()  # nearest range at top
-    ax.set_xlabel("Ranging Error (m)", fontsize=15, fontweight="bold")
+    ax.set_xlabel("Ranging Error (m)", fontsize=22, fontweight="bold")
     ax.set_title("Average Ranging Error vs Distance",
-                 fontsize=18, fontweight="bold", color=C2_CALCOLOR, pad=12)
+                 fontsize=27, fontweight="bold", color=C2_CALCOLOR, pad=12)
     ax.set_xlim(0, max(errors) * 1.25)
-    ax.tick_params(axis="x", labelsize=13)
+    ax.tick_params(axis="x", labelsize=20)
 
     # Legend: config name + min object face area
     from matplotlib.patches import Patch
@@ -346,8 +347,8 @@ def plot_position_accuracy_vs_range(results):
         face = min_face_by_cfg[cfg]
         legend_handles.append(
             Patch(facecolor=cmap[cfg], edgecolor="white", alpha=0.85,
-                  label=f"{friendly.get(cfg, cfg)}  (min detected x-section: {face:.2f} m²)"))
-    ax.legend(handles=legend_handles, fontsize=11, loc="upper right",
+                  label=f"{friendly.get(cfg, cfg)}  (min x-section: {face:.2f} m²)"))
+    ax.legend(handles=legend_handles, fontsize=16, loc="upper right",
               framealpha=0.9, edgecolor=C2_BOXCOLOR)
 
     ax.grid(True, axis="x", alpha=0.25, color=C2_BOXCOLOR, linewidth=0.8)

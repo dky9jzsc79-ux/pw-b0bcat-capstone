@@ -13,7 +13,7 @@ Category 2 — Sensor Characterization:
   formal_best_range.png              (achievable resolution vs max range)
 
 Run:
-    cd end-to-end && python generate_formal_figures.py
+    cd end-to-end && python generators/plots/generate_formal_figures.py
 """
 
 import json
@@ -30,7 +30,7 @@ from matplotlib.patches import Patch
 import matplotlib.patheffects as pe
 
 # ── Paths ─────────────────────────────────────────────────────────────
-SCRIPT_DIR = Path(__file__).parent
+SCRIPT_DIR = Path(__file__).resolve().parent.parent.parent
 RESULTS_DIR = SCRIPT_DIR / "results"
 PLOT_DIR = SCRIPT_DIR / "plots" / "formal"
 
@@ -364,6 +364,87 @@ def plot_formal_best_range():
     print(f"  Saved {out}")
 
 
+def plot_formal_y_coordinate_stability():
+    """Average Y coordinate per frame — frame-to-frame position stability."""
+    frames = np.array([1, 2, 3, 4, 5, 6])
+    avg_y  = np.array([30.74, 30.73, 30.695, 30.79, 30.65, 30.725])
+
+    fig, ax = plt.subplots(figsize=(10, 5.5))
+    fig.patch.set_facecolor("white")
+
+    ax.plot(frames, avg_y, "o-", color=C2_CALCOLOR, markersize=8,
+            linewidth=2.5, zorder=5)
+
+    for i, (xv, yv) in enumerate(zip(frames, avg_y)):
+        prev = avg_y[i - 1] if i > 0 else yv
+        nxt  = avg_y[i + 1] if i < len(avg_y) - 1 else yv
+        is_valley = yv <= prev and yv <= nxt
+        offset = -0.018 if is_valley else 0.012
+        va = "top" if is_valley else "bottom"
+        ax.text(xv, yv + offset, f"{yv}", ha="center", va=va, fontsize=10,
+                fontweight="bold", color=C2_CALCOLOR)
+
+    ax.set_xlabel("Frame Number", fontsize=15, fontweight="bold")
+    ax.set_ylabel("Average Y Coordinate (m)", fontsize=15, fontweight="bold")
+    ax.set_title("Average Y Coordinate vs Frame Number",
+                 fontsize=18, fontweight="bold", color=C2_TRACK, pad=12)
+
+    ax.set_xticks(range(1, 8))
+    ax.set_xlim(0.5, 7.5)
+    ax.set_ylim(30.55, 30.85)
+
+    ax.tick_params(axis="both", labelsize=13)
+    ax.grid(True, alpha=0.25, axis="y", color=C2_BOXCOLOR, linewidth=0.8)
+    for spine in ax.spines.values():
+        spine.set_color(C2_BOXCOLOR)
+        spine.set_linewidth(1.5)
+
+    plt.tight_layout()
+    out = PLOT_DIR / "formal_y_coordinate_stability.png"
+    fig.savefig(out, dpi=200, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    print(f"  Saved {out}")
+
+
+def plot_formal_best_range_finest_only():
+    """Finest achievable resolution vs max range (coarsest line removed)."""
+    # Raw measured configuration points: (resolution_m, max_range_m)
+    raw_res   = np.array([0.039, 0.040, 0.041, 0.042, 0.043,
+                          0.044, 0.049, 0.061, 0.073])
+    raw_range = np.array([15.97, 16.38, 16.79, 17.20, 17.61,
+                          18.02, 20.00, 25.00, 30.00])
+
+    fig, ax = plt.subplots(figsize=(10, 5.5))
+    fig.patch.set_facecolor("white")
+
+    ax.plot(raw_range, raw_res * 100, "s-", color=C2_CALCOLOR, markersize=8,
+            linewidth=2.5, label="Finest resolution", zorder=5)
+
+    for xv, yv in zip(raw_range, raw_res * 100):
+        ax.text(xv, yv - 0.35, f"{yv:.1f}", ha="center", fontsize=9,
+                fontweight="bold", color=C2_CALCOLOR, va="top")
+
+    ax.set_xlabel("Maximum Range (m)", fontsize=15, fontweight="bold")
+    ax.set_ylabel("Range Resolution (cm)", fontsize=15, fontweight="bold")
+    y_max = max(raw_res * 100) * 1.3
+    ax.set_ylim(-1, y_max)
+    ax.set_title("Finest Achievable Resolution vs Maximum Range",
+                 fontsize=18, fontweight="bold", color=C2_TRACK, pad=12)
+
+    ax.tick_params(axis="both", labelsize=13)
+    ax.legend(fontsize=12, loc="best", framealpha=0.9, edgecolor=C2_BOXCOLOR)
+    ax.grid(True, alpha=0.25, axis="y", color=C2_BOXCOLOR, linewidth=0.8)
+    for spine in ax.spines.values():
+        spine.set_color(C2_BOXCOLOR)
+        spine.set_linewidth(1.5)
+
+    plt.tight_layout()
+    out = PLOT_DIR / "formal_best_range_finest_only.png"
+    fig.savefig(out, dpi=200, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    print(f"  Saved {out}")
+
+
 # ══════════════════════════════════════════════════════════════════════
 if __name__ == "__main__":
     os.makedirs(PLOT_DIR, exist_ok=True)
@@ -380,5 +461,7 @@ if __name__ == "__main__":
     print("=" * 60)
     plot_formal_position_accuracy()
     plot_formal_best_range()
+    plot_formal_best_range_finest_only()
+    plot_formal_y_coordinate_stability()
 
     print("\nDone. Formal figures saved to plots/formal/")

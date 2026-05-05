@@ -12,7 +12,7 @@ Generates 5 plot variants:
   5. Interaction line plot — distance × config (calibrated only)
 
 Run:
-    cd end-to-end && python plot_photon_to_neuron.py
+    cd end-to-end && python generators/plots/plot_photon_to_neuron.py
 """
 
 import os
@@ -27,7 +27,7 @@ import matplotlib.patheffects as pe
 from matplotlib.colors import LinearSegmentedColormap
 
 # ── Paths ─────────────────────────────────────────────────────────────
-PLOT_DIR = Path(__file__).parent / "plots"
+PLOT_DIR = Path(__file__).resolve().parent.parent.parent / "plots"
 
 # ── Poster C2 palette ─────────────────────────────────────────────────
 C2_CALCOLOR = "#0AA0C8"   # bright teal
@@ -166,15 +166,15 @@ def plot_3_heatmap():
             data[i, j] = match[0] if match else np.nan
 
     plt.xkcd()
-    fig, ax = plt.subplots(figsize=(10, 5))
+    fig, ax = plt.subplots(figsize=(10, 5.63))
     im = ax.imshow(data, cmap=C2_CMAP, aspect="auto",
                    vmin=np.nanmin(data), vmax=np.nanmax(data))
 
     ax.set_xticks(range(len(conditions)))
-    ax.set_xticklabels([c[0] for c in conditions], fontsize=12, fontweight="bold")
+    ax.set_xticklabels([c[0] for c in conditions], fontsize=18, fontweight="bold")
     ax.set_yticks(range(len(configs)))
     ax.set_yticklabels([CONFIG_FRIENDLY[c] for c in configs],
-                       fontsize=12, fontweight="bold")
+                       fontsize=18, fontweight="bold")
 
     # Draw cell outlines for definition
     for i in range(len(configs)):
@@ -190,16 +190,16 @@ def plot_3_heatmap():
             v = data[i, j]
             if not np.isnan(v):
                 ax.text(j, i, f"{v:.0f} ms", ha="center", va="center",
-                        fontsize=15, fontweight="bold", color="white",
+                        fontsize=22, fontweight="bold", color="white",
                         path_effects=[
                             pe.withStroke(linewidth=3, foreground="black")
                         ])
 
     cbar = fig.colorbar(im, ax=ax, shrink=0.8)
-    cbar.set_label("Latency (ms)", fontsize=12, fontweight="bold")
+    cbar.set_label("Latency (ms)", fontsize=18, fontweight="bold")
 
     ax.set_title("Motion-to-Photon Latency",
-                 fontsize=15, fontweight="bold", color=C2_TRACK, pad=10)
+                 fontsize=22, fontweight="bold", color=C2_TRACK, pad=10)
 
     fig.tight_layout()
     out = PLOT_DIR / "p2n_3_heatmap.png"
