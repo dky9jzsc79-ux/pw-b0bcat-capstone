@@ -169,9 +169,14 @@ plugin's solar-state table is in
 ---
 
 ## Setup
-**Raspberry Pi 5 Dev login:** credentials are not published; ask the maintainer.
 
 Python 3.12 with Tk support is the intended runtime.
+
+> **Hardware access.** Running in `--live` mode needs the IWR6843LEVM board,
+> and the headless-Open3D shortcut below needs an account on the project's
+> Raspberry Pi 5. Neither is required to run the simulated or CSV-replay
+> modes, which cover everything in [Running It](#running-it). Credentials for
+> the Pi are not published here — ask the maintainer.
 
 ```bash
 python3.12 -m venv venv
@@ -192,7 +197,7 @@ only, packages results into a render dict, and the Tkinter + Matplotlib
 GUI in [interface/](interface/) handles display. Open3D is used purely as
 a compute library (PointCloud, `cluster_dbscan`).
 
-**Preferred path: clone the build from `b0bcat1`** (`scp` the prebuilt
+**Preferred path: clone the build from the project Pi** (`scp` the prebuilt
 wheel / installed package out of its venv). The from-source build below
 takes ~4 hours of heavy CPU on the Pi and is easy to get wrong.
 
