@@ -106,7 +106,12 @@ class TestPointCountScaling:
         std_ms = np.std(times)
         print(f"  [{label}] {len(pcd.points)} pts → {avg_ms:.1f} ± {std_ms:.1f} ms (5 runs)")
         assert avg_ms < BUDGET_MS, (
-            f"{label}: avg {avg_ms:.1f} ms exceeds {BUDGET_MS} ms budget"
+            f"{label}: avg {avg_ms:.1f} ms exceeds {BUDGET_MS} ms budget.\n"
+            "NOTE: the 5K case sits close to the budget and is the first to go "
+            "red on a loaded machine — it fails roughly 1 run in 5 on a busy "
+            "laptop while passing consistently on an idle one. Re-run before "
+            "treating a single red 5K as a regression; 1K and 3K going red is "
+            "the real signal. See ADR-011 for the budget rationale."
         )
 
 

@@ -526,8 +526,32 @@ class TestTransmissionResilience(unittest.TestCase):
         
         return header + tlv_header + tlv_data
 
+    @unittest.expectedFailure
     def test_uart_desync_recovery(self):
-        """Tests if the parser can recover after a mid-frame data drop."""
+        """Tests if the parser can recover after a mid-frame data drop.
+
+        HANDOFF NOTE — expected failure, and it points at a real coverage gap.
+
+        This test never calls the shipped parser. It defines a mock parser
+        loop inline (below) and asserts against that. The mock omits the
+        total-packet-length check the real recovery logic needs -- see its own
+        comment, "In your real code, this is where you'd check 'Total Packet
+        Length'". Without that check the loop matches frame 1's intact magic
+        word, reads 44 bytes forward into the *middle of frame 2's header*,
+        and unpacks header bytes as floats. struct.unpack succeeds on the
+        garbage, so the except branch that would resync never runs and the
+        assertion gets denormals instead of (5.0, 5.0, 5.0).
+
+        So the test is self-contradictory: it asserts desync recovery against
+        a parser built without it. Fixing the arithmetic would not make it
+        meaningful, because it still would not exercise production code.
+
+        The gap this leaves: whether parser_mmw_demo.py actually recovers from
+        a mid-frame UART drop is UNTESTED. That is worth real coverage --
+        brownouts on the Pi's USB bus are a plausible field failure. Rewrite
+        this to feed a glitched byte stream through the real parser and assert
+        it resyncs on the next magic word, then drop this marker.
+        """
         # 1. Create two valid frames
         frame_1 = self.create_ti_frame(1, 1.0, 1.0, 1.0)
         frame_2 = self.create_ti_frame(2, 5.0, 5.0, 5.0)
