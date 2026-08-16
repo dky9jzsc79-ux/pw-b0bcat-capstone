@@ -23,13 +23,18 @@ repository.
 
 ---
 
-## kirkster96/IWR6843-Read-Data-Python-MMWAVE-SDK — LICENSE UNCONFIRMED
+## kirkster96/IWR6843-Read-Data-Python-MMWAVE-SDK — MIT
 
 **File:** `data-link/read_tlv_terminal.py`
 
 Derived from https://github.com/kirkster96/IWR6843-Read-Data-Python-MMWAVE-SDK
 (PyQt dependencies removed; TLV output redirected to the terminal). The
 source is credited in a comment at the top of the file.
+
+Upstream is MIT, which permits this redistribution provided the copyright
+notice below is retained. Keep the attribution comment at the top of
+`read_tlv_terminal.py` and keep this section intact. MIT is compatible with
+this repository's own MIT license, so no further action is needed.
 
 MIT License
 
@@ -52,6 +57,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
 ---
 
 ## Runtime dependencies
@@ -69,6 +75,34 @@ Their licenses are their own and are not redistributed here. Principal ones:
 | crcmod | MIT |
 
 All are permissive and compatible with MIT distribution.
+
+---
+
+## Artificial Lunar Rocky Landscape Dataset — NOT redistributed
+
+**Used by:** `optical-segmentation/`
+
+Romain Pessia and Genya Ishigami (Space Robotics Group, Keio University),
+published on Kaggle as the *Artificial Lunar Rocky Landscape Dataset*.
+
+**This repository does not contain any of the dataset.** Only
+`optical-segmentation/src/fetch_data.py` — a script that downloads it through
+the Kaggle API using *your own* credentials — is included. Raw images, derived
+TFRecords, and trained checkpoints are gitignored.
+
+Anyone using the subproject must accept the dataset's terms on Kaggle and
+supply their own API token. Check the current dataset card for the license and
+citation requirements before publishing any results derived from it; dataset
+terms on Kaggle can change independently of this repository.
+
+---
+
+## TensorFlow and the optical-segmentation environment
+
+`optical-segmentation/environment/` specifies TensorFlow and its supporting
+stack, installed from conda/PyPI rather than vendored here. TensorFlow is
+Apache-2.0; the surrounding scientific-Python packages are BSD/MIT. None are
+redistributed by this repository.
 
 ---
 

@@ -1,0 +1,8 @@
+=== node: gpu1-001  date: Mon May 11 16:48:02 CDT 2026 ===
+[evaluate] loading models/best/best_val_dice.keras
+[evaluate] best threshold=0.30 dice=0.8026
+[evaluate] DONE -> outputs/metrics/test_metrics.json
+[infer] threshold=0.3
+[infer] wrote outputs/overlays/test_grid.png
+[infer] wrote outputs/overlays/real_grid.png
+=== DONE: Mon May 11 16:49:07 CDT 2026 ===

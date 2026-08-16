@@ -1,0 +1,78 @@
+=== node: compute-095  date: Mon May 11 15:07:59 CDT 2026 ===
+[preprocess] loaded 278 IDs from data/raw/mismatch_IDs.txt
+[preprocess] loaded 19 IDs from data/raw/cam_anomaly_IDs.txt
+[preprocess] loaded 50 IDs from data/raw/ground_facing_IDs.txt
+[preprocess] loaded 226 IDs from data/raw/shadow_IDs.txt
+[preprocess] loaded 200 IDs from data/raw/top200_largerocks_IDs.txt
+[preprocess] paired 8993 examples (img: data/raw/images/render, mask: data/raw/images/ground); excluded 773 of 773 flagged IDs
+[preprocess] split sizes: train=7194, val=899, test=900
+[preprocess] wrote 7194 examples in 15 shard(s) -> data/processed/train
+[preprocess] wrote 899 examples in 2 shard(s) -> data/processed/val
+[preprocess] wrote 900 examples in 2 shard(s) -> data/processed/test
+[preprocess] wrote norm stats -> data/manifests/norm_stats.json
+[preprocess] DONE counts={'train': 7194, 'val': 899, 'test': 900} mean=[0.39196704093273504, 0.3918469934271691, 0.3919629286278967] std=[0.24451332781080207, 0.24444320720552093, 0.2445116360310329]
+[preprocess] wrote sanity grid -> outputs/figures/preprocess_check.png
+--- processed layout ---
+data/processed/test:
+total 745522
+drwxrwxr-x 2 gbf26 gbf26      4096 May 11 15:13 .
+drwxrwxr-x 6 gbf26 gbf26      4096 May 11 15:13 ..
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:13 shard-00000.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 330595012 May 11 15:14 shard-00001.tfrecord
+
+data/processed/train:
+total 5986098
+drwxrwxr-x 2 gbf26 gbf26      4096 May 11 15:12 .
+drwxrwxr-x 6 gbf26 gbf26      4096 May 11 15:13 ..
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:08 shard-00000.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:08 shard-00001.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:09 shard-00002.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:09 shard-00003.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:09 shard-00004.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:10 shard-00005.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:10 shard-00006.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:10 shard-00007.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:11 shard-00008.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:11 shard-00009.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:11 shard-00010.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:12 shard-00011.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:12 shard-00012.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:12 shard-00013.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26  22153274 May 11 15:12 shard-00014.tfrecord
+
+data/processed/val:
+total 748050
+drwxrwxr-x 2 gbf26 gbf26      4096 May 11 15:13 .
+drwxrwxr-x 6 gbf26 gbf26      4096 May 11 15:13 ..
+-rw-rw-r-- 1 gbf26 gbf26 436249088 May 11 15:13 shard-00000.tfrecord
+-rw-rw-r-- 1 gbf26 gbf26 329742963 May 11 15:13 shard-00001.tfrecord
+--- manifests ---
+total 1075
+drwxrwxr-x 2 gbf26 gbf26   4096 May 11 15:14 .
+drwxrwxr-x 7 gbf26 gbf26   4096 May 11 15:12 ..
+-rw-rw-r-- 1 gbf26 gbf26    308 May 11 15:14 norm_stats.json
+-rw-rw-r-- 1 gbf26 gbf26 119702 May 11 15:14 test.json
+-rw-rw-r-- 1 gbf26 gbf26 956804 May 11 15:12 train.json
+-rw-rw-r-- 1 gbf26 gbf26 119569 May 11 15:13 val.json
+{
+  "counts": {
+    "test": 900,
+    "train": 7194,
+    "val": 899
+  },
+  "mask_channel": 2,
+  "mean": [
+    0.39196704093273504,
+    0.3918469934271691,
+    0.3919629286278967
+  ],
+  "size_hw": [
+    256,
+    256
+  ],
+  "std": [
+    0.24451332781080207,
+    0.24444320720552093,
+    0.2445116360310329
+  ]
+}=== DONE: Mon May 11 15:14:02 CDT 2026 ===

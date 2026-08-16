@@ -133,8 +133,18 @@ spatial-intelligence/
   testing/                      pytest suite (run from this dir)
 interface/                      Tkinter + Matplotlib GUIs
 lighting-array/                 8-light operator-assist plugin
+end-to-end/                     accuracy/latency tests, figure generators
+optical-segmentation/           companion U-Net study (separate env — ADR-024)
 adr/                            Architecture Decision Records
 ```
+
+**`optical-segmentation/` is not part of the pipeline.** It is a companion
+study — a U-Net that segments rocks from rendered lunar imagery, i.e. the
+optical approach this project deliberately avoided for the reasons in
+[Why mmWave Radar](#why-mmwave-radar). It shares no code and no environment
+with the radar path; **do not install its TensorFlow dependencies into the
+radar venv.** See [ADR-024](adr/ADR-024_Optical_Segmentation_Companion_Study.md)
+and its own [README](optical-segmentation/README.md).
 
 The render-dict and bbox schemas live in
 [rendering.py](spatial-intelligence/pipeline/rendering.py); the CSV log
@@ -266,3 +276,13 @@ which ADRs are current, superseded, or partially stale. Key active ADRs:
 - ADR-021 — Baseline-plane + dual-DBSCAN pipeline
 - ADR-022 — 8-light operator-assist plugin
 - ADR-023 — CSV log schema
+- ADR-024 — Optical segmentation companion study & sensor-fusion groundwork
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE). Third-party components (TI mmWave SDK demo code,
+the kirkster96-derived TLV reader, and the Kaggle dataset used by
+`optical-segmentation/`) carry their own terms; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

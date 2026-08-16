@@ -1,0 +1,64 @@
+# EE 4323 Final Project -- Lunar Large-Rock Segmentation
+# Training configuration (Phase 3 baseline).
+
+seed: 42
+
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  manifest_dir: data/manifests
+  norm_stats: data/manifests/norm_stats.json
+  splits: {train: 0.8, val: 0.1, test: 0.1}
+  shard_size: 512
+  # Pessia & Jamieson masks (per Kaggle dataset card): large rocks are colored
+  # BLUE in ground truth images (bounding_boxes.csv documents the same blue-rock
+  # convention). Empirical 200-mask density: R 0.183 (terrain), G 0.047 (small
+  # rocks), B 0.018 (large rocks).
+  mask_channel: 2
+  # IDs to exclude before splitting (paths relative to raw_dir).
+  # Dataset author (Kyriazis 2025) recommends excluding all five lists for
+  # rock-segmentation tasks. shadow_IDs and top200_largerocks_IDs are explicitly
+  # called out as unreliable supervision for large-rock segmentation.
+  exclude_id_files:
+    - mismatch_IDs.txt
+    - cam_anomaly_IDs.txt
+    - ground_facing_IDs.txt
+    - shadow_IDs.txt
+    - top200_largerocks_IDs.txt
+
+input:
+  height: 256
+  width: 256
+  channels: 3
+
+train:
+  batch_size: 16
+  epochs: 60
+  learning_rate: 0.001
+  mixed_precision: true
+  shuffle_buffer: 1024
+  callbacks:
+    early_stopping_patience: 10
+    reduce_lr_patience: 4
+    reduce_lr_factor: 0.5
+    min_lr: 1.0e-6
+
+augment:
+  enable: true
+  hflip: true
+  vflip: false
+  rot90: true
+  brightness_delta: 0.10
+  contrast_range: [0.85, 1.15]
+
+model:
+  dropout: 0.3
+
+paths:
+  checkpoints: models/checkpoints
+  best: models/best
+  logs: outputs/logs
+  figures: outputs/figures
+  metrics: outputs/metrics
+  overlays: outputs/overlays
+  confusion_matrices: outputs/confusion_matrices

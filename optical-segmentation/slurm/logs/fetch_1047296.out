@@ -1,0 +1,23 @@
+=== node: compute-095  date: Mon May 11 14:21:19 CDT 2026 ===
+Dataset URL: https://www.kaggle.com/datasets/romainpessia/artificial-lunar-rocky-landscape-dataset
+License(s): CC-BY-NC-SA-4.0
+Downloading artificial-lunar-rocky-landscape-dataset.zip to data/raw
+
+[fetch_data] running: kaggle datasets download -d romainpessia/artificial-lunar-rocky-landscape-dataset -p data/raw --unzip
+[fetch_data] wrote marker data/raw/.complete
+real_moon_images snapshot count: 72
+--- raw layout ---
+total 423
+drwxrwxr-x 4 gbf26 gbf26   4096 May 11 14:24 .
+drwxrwxr-x 7 gbf26 gbf26   4096 May  8 17:35 ..
+-rw-rw-r-- 1 gbf26 gbf26 425365 May 11 14:22 bounding_boxes.csv
+-rw-rw-r-- 1 gbf26 gbf26     95 May 11 14:22 cam_anomaly_IDs.txt
+-rw-rw-r-- 1 gbf26 gbf26      3 May 11 14:24 .complete
+-rw-rw-r-- 1 gbf26 gbf26    250 May 11 14:22 ground_facing_IDs.txt
+drwxrwxr-x 5 gbf26 gbf26   4096 May 11 14:23 images
+-rw-rw-r-- 1 gbf26 gbf26   1390 May 11 14:24 mismatch_IDs.txt
+drwxrwxr-x 2 gbf26 gbf26   4096 May 11 14:24 real_moon_images
+-rw-rw-r-- 1 gbf26 gbf26   1130 May 11 14:24 shadow_IDs.txt
+-rw-rw-r-- 1 gbf26 gbf26   1000 May 11 14:24 top200_largerocks_IDs.txt
+4.7G	data/raw/
+=== DONE: Mon May 11 14:24:02 CDT 2026 ===

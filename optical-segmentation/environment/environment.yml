@@ -1,0 +1,28 @@
+# EE 4323 Lunar Hazard Detection — environment definition (LEAP2)
+#
+# We do NOT create a fresh conda env. We extend LEAP2's pre-built `tf-gpu`
+# environment (Python 3.11.15 + tensorflow 2.21.0 + bundled nvidia-*-cu12 wheels),
+# adding scikit-learn / scikit-image / opencv / pillow / matplotlib / pyyaml / tqdm / kaggle.
+# To recreate elsewhere:
+#   conda create -n tf-gpu -c conda-forge python=3.11
+#   conda activate tf-gpu
+#   pip install tensorflow==2.21.0
+#   pip install -r environment/requirements.txt
+#
+# On LEAP2 GPU jobs, source environment/activate_gpu.sh — it activates tf-gpu and
+# prepends the pip-bundled CUDA 12 libs to LD_LIBRARY_PATH (LEAP2 has no CUDA 12 module).
+name: tf-gpu
+channels: [conda-forge]
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - tensorflow==2.21.0
+      - scikit-learn
+      - scikit-image
+      - opencv-python-headless
+      - pillow
+      - matplotlib
+      - pyyaml
+      - tqdm
+      - kaggle
