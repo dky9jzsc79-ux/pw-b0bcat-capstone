@@ -27,6 +27,12 @@ The default parameters have been adjusted based on operational experience and te
 - **Test data setting:** `eps=10cm, min_points=5` - required for sparse synthetic test scenes with 30-100 points per hazard
 - Interactive parameter tuning via test visualizer GUI enables rapid iteration on these values
 
+## **Status Update (2026-05-18)**
+
+- DBSCAN is now invoked **twice per frame** (once on the above-baseline subset, once on the below-baseline subset) by `manager.process_frame()`. See ADR-021.
+- Cluster size filtering in `classify_hazards_v2()` is **XY-footprint only**; the previous Z-height requirement for rock classification has been removed.
+- DBSCAN-only fallback mode (`process_frame_dbscan_only`) runs a single DBSCAN over the whole cloud when no baseline is calibrated.
+
 ## **Alternatives Considered**
 
 * **K-Means:** Rejected. K-Means requires specifying the number of clusters (*k*) in advance, which is impossible in an unknown environment. It also assumes clusters are spherical, which rocks and craters are not.  

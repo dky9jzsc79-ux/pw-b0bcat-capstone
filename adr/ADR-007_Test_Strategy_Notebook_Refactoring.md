@@ -1,5 +1,9 @@
 # **ADR-007: Test Strategy and Notebook Refactoring**
 
+**Status: Superseded by [ADR-012](ADR-012_Verification_Test_Suite.md) (2026-05-18)**
+
+The notebook-based test strategy was replaced by a `pytest` suite under `spatial-intelligence/testing/`. No `.ipynb` files remain. See ADR-012.
+
 Date: 2025-11-16
 Deciders: Mason
 Domain: Software

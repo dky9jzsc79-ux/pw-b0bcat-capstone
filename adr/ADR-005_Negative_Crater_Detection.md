@@ -1,5 +1,9 @@
 # **ADR-005: Negative Crater Detection**
 
+**Status: Superseded by [ADR-021](ADR-021_Baseline_Plane_Differential_Analysis.md) (2026-05-18)**
+
+The RANSAC + occupancy-grid + grey-dilation approach described here is no longer used. The IWR6843 firmware does not return ground points, only anomalies, which made RANSAC ground segmentation architecturally invalid for this sensor. The active pipeline splits points above/below a calibrated scalar baseline plane and runs dual DBSCAN on the two subsets — see ADR-021.
+
 Date: 2025-11-05  
 Deciders: Mason  
 Domain: Algorithm  

@@ -37,7 +37,7 @@ case "$1" in
         ;;
     accuracy-plots)
         shift
-        python plot_e2e_accuracy.py "$@"
+        python generators/plots/plot_e2e_accuracy.py "$@"
         ;;
     *)
         # Pass everything through to pytest

@@ -1,6 +1,6 @@
 {
   "csv_file": "radar_log_20260409_201515.csv",
-  "description": "TODO: describe the scene (e.g. 'cardboard box at 4 m')",
+  "description": "Cinderblock at 2 m",
   "baseline_z": -0.4663358344594052,
   "sensor_cfg": "DSP_cfg/high_res_med_noise.cfg",
   "pipeline_parameters": {
@@ -15,8 +15,10 @@
   "objects": [
     {
       "type": "rock",
-      "material": "TODO",
-      "approx_distance_m": 0.0
+      "material": "concrete (cinderblock)",
+      "approx_distance_m": 2.0,
+      "physical_dimensions_m": [0.20, 0.20, 0.38],
+      "notes": "Cinderblock standing upright, 8\" x 8\" x 1'3\""
     }
   ]
 }

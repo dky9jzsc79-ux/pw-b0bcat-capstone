@@ -1,5 +1,9 @@
 # **ADR-006: Negative Hazard Depth Map Generation**
 
+**Status: Superseded by [ADR-021](ADR-021_Baseline_Plane_Differential_Analysis.md) (2026-05-18)**
+
+The depth-map / `grey_dilation` / NaN-inference machinery described here is no longer in the active pipeline. Crater detection is now performed by running DBSCAN on the below-baseline subset produced by `segment_by_plane()`. References in this ADR to `pipeline/Documentation/*.md` files no longer exist. See ADR-021 for the current approach.
+
 Date: 2025-11-16
 Deciders: Mason
 Domain: Software

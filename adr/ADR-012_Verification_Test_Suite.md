@@ -1,5 +1,9 @@
 # **ADR-012: Verification Test Suite Architecture**
 
+**Status: Pytest framework still in force; test categories table partially stale (2026-05-18)**
+
+The pytest-based suite is still the active verification mechanism, but the test categories table below references RANSAC-era classes (`TestGroundSegmentation`, depth-map tests) that have been replaced. Current test modules include `test_baseline_plane.py`, `test_classification_v2.py`, `test_hazard_tracker.py`, `test_frame_stacker.py`, `test_coordinate_transform.py`, `test_light_array.py`, and `test_stress_performance.py`. See ADR-021 for the active pipeline being tested.
+
 Date: 2026-01-13  
 Updated: 2026-01-31  
 Deciders: Mason  

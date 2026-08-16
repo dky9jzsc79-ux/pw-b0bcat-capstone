@@ -1,5 +1,9 @@
 # **ADR-008: Pipeline Concurrency Model**
 
+**Status: Partially Superseded by [ADR-021](ADR-021_Baseline_Plane_Differential_Analysis.md) (2026-05-18)**
+
+The producer/consumer + `LifoQueue` architecture described here is still accurate (see also ADR-003). The 6-stage pipeline structure (RANSAC → pre-filter → positive DBSCAN ∥ negative depth map → classification → output) is **obsolete**. The current pipeline has ~3 stages (baseline-plane split → dual DBSCAN → classification) and parallelizes the two DBSCAN calls. Documentation file references (`pipeline/Documentation/ARCHITECTURE.md`, `PLAN.md`) no longer exist. See ADR-021.
+
 Date: 2025-11-16
 Deciders: Mason
 Domain: Software

@@ -55,10 +55,11 @@ def match_detections(gt_objects, detections, tolerance_m=1.5):
     ----------
     gt_objects : list[dict]
         Each entry has ``type`` (str) and ``approx_distance_m`` (float).
+        Objects are assumed to be placed on-axis (X ≈ 0).
     detections : list[dict]
         Pipeline bbox dicts, each with ``type`` (str) and ``center`` ([x, y, z]).
     tolerance_m : float
-        Maximum allowed Y-distance between a ground-truth object and a
+        Maximum allowed 3D distance between a ground-truth object and a
         detection for them to be considered a candidate match.
 
     Returns
@@ -71,17 +72,25 @@ def match_detections(gt_objects, detections, tolerance_m=1.5):
         Indices into *detections* that were not matched.
     """
     # Step 1 — Build candidate pairs (type must match, within tolerance)
+    # GT objects are placed on-axis, so expected position is (0, dist, 0).
+    # Use Euclidean distance from (0, gt_dist, 0) to det center to rank,
+    # which penalises off-axis clutter that happens to have a similar Y.
     candidates = []
     for gt_idx, gt in enumerate(gt_objects):
         for det_idx, det in enumerate(detections):
             if gt.get("type") != det.get("type"):
                 continue
-            det_y = det["center"][1]
-            error = abs(det_y - gt["approx_distance_m"])
-            if error <= tolerance_m:
-                candidates.append((gt_idx, det_idx, error))
+            det_center = det["center"]
+            gt_pos = [0.0, gt["approx_distance_m"], 0.0]
+            dx = det_center[0] - gt_pos[0]
+            dy = det_center[1] - gt_pos[1]
+            dz = det_center[2] - gt_pos[2]
+            dist_3d = (dx**2 + dy**2 + dz**2) ** 0.5
+            if dist_3d <= tolerance_m:
+                y_error = abs(det_center[1] - gt["approx_distance_m"])
+                candidates.append((gt_idx, det_idx, dist_3d, round(y_error, 4)))
 
-    # Step 2 — Sort by distance error ascending (best matches first)
+    # Step 2 — Sort by 3D distance ascending (best matches first)
     candidates.sort(key=lambda c: c[2])
 
     # Step 3 — Greedy 1:1 assignment
@@ -89,13 +98,13 @@ def match_detections(gt_objects, detections, tolerance_m=1.5):
     matched_det = set()
     matches = []
 
-    for gt_idx, det_idx, error in candidates:
+    for gt_idx, det_idx, dist_3d, y_error in candidates:
         if gt_idx in matched_gt or det_idx in matched_det:
             continue
         matches.append({
             "gt_idx": gt_idx,
             "det_idx": det_idx,
-            "distance_error_m": round(error, 4),
+            "distance_error_m": y_error,
         })
         matched_gt.add(gt_idx)
         matched_det.add(det_idx)

@@ -1,4 +1,8 @@
-# **ADR-011: 80ms Performance Budget**
+# **ADR-011: 80 ms Spatial Intelligence Pipeline Budget**
+
+**Status: Total pipeline budget still in force; per-stage allocations stale (2026-05-18)**
+
+The 80 ms / 12.5 Hz budget for the spatial intelligence pipeline (`process_frame()` entry to render-dict ready) is still the project target. The per-stage table below allocates time to stages that no longer exist (RANSAC, pre-filter, depth-map crater detection). The current pipeline has ~3 stages — see ADR-021 — and budget re-allocation against the new structure is pending.
 
 Date: 2025-11-28  
 Deciders: Mason  
@@ -6,7 +10,7 @@ Domain: Performance / Architecture
 
 ## **Context**
 
-The pipeline was originally designed for a **250ms processing budget (4Hz)** on Raspberry Pi 5. A requirement change now mandates **80ms total execution (12.5Hz)**, requiring a 3.125x speedup.
+The end-to-end **motion-to-photon** budget for the full system (sensor frame on the wire → operator display update) is **250 ms / 4 Hz**. Of that, the spatial intelligence pipeline owns **80 ms / 12.5 Hz**; the remainder covers UART transport, queueing, rendering, and GUI refresh. This ADR governs only the 80 ms pipeline slice.
 
 Development hardware (macOS) measured **1.55ms total**, but Raspberry Pi 5 is expected to be **50-60x slower** due to ARM64 architecture, lower clock speed, and less optimized Open3D builds. **Projected Pi performance: 78-93ms**.
 
@@ -14,7 +18,7 @@ The pipeline consists of 6 sequential stages: Ground Plane (RANSAC), Pre-filter,
 
 ## **Decision**
 
-Implement a **staged optimization framework** with per-stage budget allocation and a tiered optimization strategy to achieve 80ms on Raspberry Pi.
+Implement a **staged optimization framework** with per-stage budget allocation and a tiered optimization strategy to keep the spatial intelligence pipeline within its 80 ms slice of the 250 ms motion-to-photon budget on Raspberry Pi.
 
 ## **Technical Details**
 

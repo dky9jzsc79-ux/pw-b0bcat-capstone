@@ -1,6 +1,6 @@
 {
   "csv_file": "radar_log_20260409_201346.csv",
-  "description": "TODO: describe the scene (e.g. 'cardboard box at 4 m')",
+  "description": "Trashcan at 2 m",
   "baseline_z": -0.4663358344594052,
   "sensor_cfg": "DSP_cfg/high_res_med_noise.cfg",
   "pipeline_parameters": {
@@ -15,8 +15,10 @@
   "objects": [
     {
       "type": "rock",
-      "material": "TODO",
-      "approx_distance_m": 0.0
+      "material": "plastic (trashcan)",
+      "approx_distance_m": 2.0,
+      "physical_dimensions_m": [0.41, 0.41, 0.97],
+      "notes": "Square-base trashcan standing upright, 1'4\" x 1'4\" x 3'2\""
     }
   ]
 }
