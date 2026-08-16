@@ -1,8 +1,10 @@
 # ADR-017: Remove TLV Type 7 (SNR/Noise) Parsing
 
-**Status:** Accepted  
+**Status:** Superseded by [ADR-019](ADR-019_PointCloud_RGB_Metadata_for_Velocity_SNR.md) (2026-05-18)
 **Date:** 2026-02-18  
 **Deciders:** Radar Development Team
+
+> **Note:** TLV type 7 parsing was restored by ADR-019, which uses the SNR field as metadata packed into the Open3D PointCloud RGB channels. `parser_mmw_demo.py` currently parses TLV7 when present; `read_tlv_terminal.py` retains SNR/Noise in CSV logs and exposes `pack_velocity_snr_as_rgb()`. The removal described below is no longer in effect.
 
 ## Context
 

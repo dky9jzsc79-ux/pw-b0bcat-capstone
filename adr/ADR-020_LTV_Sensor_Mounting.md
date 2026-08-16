@@ -1,8 +1,11 @@
-# **ADR-018: LTV Sensor Mounting & Coordinate Transform**
+# **ADR-020: LTV Sensor Mounting & Coordinate Transform**
 
 Date: 2026-02-21  
+Updated: 2026-05-18  
 Deciders: Team  
 Supersedes: ADR-015
+
+> **Note (2026-05-18):** This ADR was originally drafted as ADR-018 and later renumbered to ADR-020 (ADR-018 became Temporal Stacking, ADR-019 became RGB metadata). The Decision section's matrix derivation describes a full firmware-axis remap + inversion + tilt; the implemented transform in `pipeline/coordinate_transform.py` is simpler — see the **Implemented Transform** section below.
 
 Domain: Hardware / Perception / Pipeline Architecture
 
@@ -75,7 +78,20 @@ The transform lives in `pipeline/coordinate_transform.py` and is called:
 - At the top of `process_frame()` in `manager.py`
 - In the consumer worker in `runners.py`, after the stacker drain and before the passthrough/process branch
 
-This ensures all downstream stages (RANSAC, DBSCAN, depth map, classification) receive world-frame data. Test data generators produce world-frame points directly and use `orientation: "standard"` to bypass the transform.
+This ensures all downstream stages receive world-frame data. Test data generators produce world-frame points directly and use `orientation: "standard"` to bypass the transform.
+
+### Implemented Transform (2026-05-18)
+
+In practice, the IWR6843 firmware on this board outputs point clouds already in (x=lateral, y=range, z=height) order, so **no axis permutation is applied**. The implemented `radar_to_world()` performs only:
+
+- **Standard mounting:** a single tilt rotation about the lateral (X) axis.
+- **Inverted mounting:** negate the height (Z) axis, then tilt about X.
+
+Matrices actually constructed by `build_transform_matrix(tilt_deg, inverted)`:
+
+$$R_{\text{standard}} = \begin{pmatrix} 1 & 0 & 0 \\ 0 & \cos\theta & \sin\theta \\ 0 & -\sin\theta & \cos\theta \end{pmatrix} \qquad R_{\text{inverted}} = \begin{pmatrix} 1 & 0 & 0 \\ 0 & \cos\theta & \sin\theta \\ 0 & \sin\theta & -\cos\theta \end{pmatrix}$$
+
+The full $R$ matrix in the original Decision section above (with $-1$ in the $(0,2)$ entry) was based on a firmware axis ordering that does not match what the current board actually emits.
 
 ## **Technical Details**
 
@@ -101,7 +117,7 @@ The pipeline's negative hazard detection is largely geometry-agnostic (RANSAC di
 
 ### Performance
 
-The transform is a single matrix multiply on an N×3 array (`points @ R.T`). For 500 points this takes <0.1ms — negligible against the 80ms pipeline budget (ADR-011).
+The transform is a single matrix multiply on an N×3 array (`points @ R.T`). For 500 points this takes <0.1ms — negligible against the 80 ms spatial intelligence pipeline budget (ADR-011).
 
 ## **Alternatives Considered**
 
